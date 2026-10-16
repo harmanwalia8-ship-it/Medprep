@@ -1133,6 +1133,25 @@ b,strong{font-weight:700}
   <p class="lb-cap" id="lbCap"></p>
 </div>
 
+<style id="medprep-phase1-polish">
+/* Medprep Phase 1: refined surfaces and motion, layered over original components. */
+:root:not([data-theme="dark"]){--shadow:0 1px 2px rgba(19,32,41,.035),0 10px 30px rgba(19,32,41,.055)}
+:root[data-theme="dark"]{--shadow:0 1px 1px rgba(0,0,0,.22),0 12px 28px rgba(0,0,0,.16)}
+.wrap{padding-inline:clamp(16px,3.4vw,28px)}
+.view{gap:16px}
+.h1{letter-spacing:-.025em;font-weight:800}
+.card,.setcard,.randcard,.loadcard{border-radius:20px}
+.card{padding:clamp(16px,3.4vw,23px)}
+.btn,.search,.continue{border-radius:15px}
+.lesson{border-radius:16px}
+.homestats,.bankswitch,.libempty{border-radius:19px}
+.bankbtn{border-radius:13px}
+.btn,.lesson,.fchip,.bankbtn,.segbtn,.size{transition:background-color .18s ease,border-color .18s ease,color .18s ease,transform .15s ease,box-shadow .18s ease}
+.btn:not(:disabled):active,.bankbtn:active,.fchip:active{transform:translateY(1px)}
+.btn.primary:not(:disabled){box-shadow:0 3px 12px rgba(19,32,41,.11)}
+.search:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-color:var(--accent)}
+@media (prefers-reduced-motion:reduce){.btn,.lesson,.fchip,.bankbtn,.segbtn,.size{transition:none!important}}
+</style>
 <script>window.__ANDROID__ = true;</script>
 <script src="pdf.min.js"></script>
 <script>
