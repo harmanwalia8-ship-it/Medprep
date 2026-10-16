@@ -27,3 +27,37 @@ android {
 dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
 }
+
+/**
+ * The original app used PDF.js v3.11.174. Download matching engine and worker
+ * into the packaged assets at build time. They are NEVER loaded from the network
+ * on the user's device, so importing and studying remain fully offline.
+ * Copies shipped from the original APK are also accepted.
+ */
+val preparePdfJs = tasks.register("preparePdfJs") {
+    val directory = file("src/main/assets")
+    val files = mapOf(
+        "pdf.min.js" to "5b5799e6f8c680663207ac5b42ee14eed2a406fa7af48f50c154f0c0b1566946",
+        "pdf.worker.min.js" to "feabdf309770ed24bba31a5467836cdc8cf639c705af27d52b585b041bb8527b"
+    )
+    doLast {
+        directory.mkdirs()
+        for ((name, expectedHash) in files) {
+            val dest = directory.resolve(name)
+            if (!dest.exists()) {
+                val url = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/" + name
+                val tmp = directory.resolve(name + ".tmp")
+                try {
+                    java.net.URI(url).toURL().openStream().use { input -> tmp.outputStream().use { input.copyTo(it) } }
+                    tmp.copyTo(dest, overwrite = true)
+                } finally { tmp.delete() }
+            }
+            val actual = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(dest.readBytes()).joinToString("") { b -> "%02x".format(b) }
+            check(actual.equals(expectedHash, ignoreCase = true)) {
+                "Unexpected PDF.js asset " + name + " checksum. Copy the original v1.8.1 assets or verify the CDN download."
+            }
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(preparePdfJs) }
