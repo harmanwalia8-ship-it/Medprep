@@ -1,0 +1,181 @@
+package app.qbankpractice
+
+import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.OpenableColumns
+import android.view.View
+import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
+import java.io.FileNotFoundException
+
+class MainActivity : Activity() {
+    private lateinit var web: WebView
+    private var pickedFiles: ValueCallback<Array<Uri>>? = null
+    private var pendingBackup: String? = null
+    private var syncUri: Uri?
+        get() = getPreferences(MODE_PRIVATE).getString("sync_uri", null)?.let(Uri::parse)
+        set(value) { getPreferences(MODE_PRIVATE).edit().putString("sync_uri", value?.toString()).apply() }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        web = WebView(this)
+        web.setBackgroundColor(Color.rgb(236,240,243))
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            allowFileAccess = false
+            allowContentAccess = true
+            allowFileAccessFromFileURLs = false
+            allowUniversalAccessFromFileURLs = false
+        }
+        // Keep original origin: changing it breaks access to version 1.8.1 IndexedDB.
+        val loader = WebViewAssetLoader.Builder()
+            .addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this)).build()
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                loader.shouldInterceptRequest(request.url)
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                request.url.host != "appassets.androidplatform.net"
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(w: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                pickedFiles?.onReceiveValue(null)
+                pickedFiles = callback
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    type = "*/*"
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf","text/html"))
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                }
+                return try { startActivityForResult(intent, 100); true }
+                catch (_: Exception) { pickedFiles = null; callback.onReceiveValue(null); false }
+            }
+        }
+        web.addJavascriptInterface(Bridge(), "MedprepAndroid")
+        setContentView(web)
+        web.loadUrl("https://appassets.androidplatform.net/index.html")
+    }
+
+    private fun callback(kind: String, ok: Boolean, data: String = "") {
+        val js = "window.__mpNative(" + JSONObject.quote(kind) + "," + ok + "," + JSONObject.quote(data) + ");"
+        runOnUiThread { web.evaluateJavascript(js, null) }
+    }
+
+    private fun background(kind: String, action: () -> String) = Thread {
+        try { callback(kind, true, action()) }
+        catch (e: Exception) { callback(kind, false, e.message ?: "io") }
+    }.start()
+
+    private fun pick(requestCode: Int, create: Boolean, filename: String = "Medprep sync.json") {
+        val intent = Intent(if (create) Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT).apply {
+            type = "application/json"
+            addCategory(Intent.CATEGORY_OPENABLE)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            if (create) putExtra(Intent.EXTRA_TITLE, filename)
+        }
+        try { startActivityForResult(intent, requestCode) }
+        catch (e: Exception) { callback(when(requestCode) { 103 -> "save"; 104 -> "open"; else -> "choose" }, false, e.message ?: "provider unavailable") }
+    }
+
+    @Deprecated("Android file and document picker compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, result: Intent?) {
+        super.onActivityResult(requestCode, resultCode, result)
+        if (requestCode == 100) {
+            val uris = mutableListOf<Uri>()
+            if (resultCode == RESULT_OK) {
+                result?.clipData?.let { clip -> for (i in 0 until clip.itemCount) uris.add(clip.getItemAt(i).uri) }
+                if (uris.isEmpty()) result?.data?.let(uris::add)
+            }
+            pickedFiles?.onReceiveValue(if (resultCode == RESULT_OK) uris.toTypedArray() else null)
+            pickedFiles = null
+            return
+        }
+        val kind = when(requestCode) { 101,102 -> "choose"; 103 -> "save"; 104 -> "open"; else -> return }
+        val uri = result?.data
+        if (resultCode != RESULT_OK || uri == null) { callback(kind,false,"cancelled"); return }
+        val grants = (result.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
+        try { if (grants != 0) contentResolver.takePersistableUriPermission(uri, grants) } catch (_: SecurityException) {}
+        when (requestCode) {
+            101 -> { syncUri = uri; callback(kind,true,"ok") }
+            102 -> {
+                syncUri = uri
+                background(kind) { contentResolver.openOutputStream(uri,"wt")!!.use { it.write("{}".toByteArray()) }; "ok" }
+            }
+            103 -> {
+                val contents = pendingBackup ?: ""
+                pendingBackup = null
+                background(kind) { contentResolver.openOutputStream(uri,"wt")!!.bufferedWriter().use { it.write(contents) }; "saved" }
+            }
+            104 -> background(kind) { contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() } }
+        }
+    }
+
+    inner class Bridge {
+        @JavascriptInterface fun deviceName(): String = "Android " + Build.MODEL
+        @JavascriptInterface fun syncInfo(): String {
+            val uri = syncUri
+            val label = if (uri == null) "" else try {
+                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use {
+                    if (it.moveToFirst()) it.getString(0) else null
+                } ?: ""
+            } catch (_: Exception) { "" }
+            return JSONObject().put("set",uri != null).put("name",label).put("where","Selected storage").toString()
+        }
+        @JavascriptInterface fun syncChoose(create: Boolean) = runOnUiThread { pick(if(create) 102 else 101,create) }
+        @JavascriptInterface fun syncRead() = background("read") {
+            val uri = syncUri ?: throw FileNotFoundException("sync file unselected")
+            contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() }
+        }
+        @JavascriptInterface fun syncWrite(text: String) = background("write") {
+            val uri = syncUri ?: throw FileNotFoundException("sync file unselected")
+            contentResolver.openOutputStream(uri,"wt")!!.bufferedWriter().use { it.write(text) }
+            "ok"
+        }
+        @JavascriptInterface fun syncForget() { syncUri = null }
+        @JavascriptInterface fun saveFile(name: String, contents: String) = runOnUiThread { pendingBackup = contents; pick(103,true,name) }
+        @JavascriptInterface fun openFile() = runOnUiThread { pick(104,false) }
+        @JavascriptInterface fun copyText(text: String) {
+            (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                .setPrimaryClip(ClipData.newPlainText("Medprep question",text))
+        }
+        @JavascriptInterface fun setBars(background: String, surface: String, lightIcons: Boolean) = runOnUiThread {
+            try {
+                window.statusBarColor = Color.parseColor(background)
+                window.navigationBarColor = Color.parseColor(surface)
+                @Suppress("DEPRECATION")
+                val flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                @Suppress("DEPRECATION")
+                web.systemUiVisibility = (web.systemUiVisibility and flags.inv()) or (if (lightIcons) flags else 0)
+            } catch (_: Exception) {}
+        }
+    }
+
+    @Deprecated("Compat hardware back")
+    override fun onBackPressed() {
+        web.evaluateJavascript("Boolean(window.qbankBack && window.qbankBack())") { handled ->
+            if (handled != "true") finish()
+        }
+    }
+
+    override fun onDestroy() {
+        pickedFiles?.onReceiveValue(null)
+        pickedFiles = null
+        web.removeJavascriptInterface("MedprepAndroid")
+        web.destroy()
+        super.onDestroy()
+    }
+}
