@@ -53,7 +53,7 @@ val preparePdfJs = tasks.register("preparePdfJs") {
                 } finally { tmp.delete() }
             }
             val actual = java.security.MessageDigest.getInstance("SHA-256")
-                .digest(dest.readBytes()).joinToString("") { b -> "%02x".format(b) }
+                .digest(dest.readBytes()).joinToString("") { b -> "%02x".format(b.toInt() and 0xff) }
             check(actual.equals(expectedHash, ignoreCase = true)) {
                 "Unexpected PDF.js asset " + name + " checksum. Copy the original v1.8.1 assets or verify the CDN download."
             }
