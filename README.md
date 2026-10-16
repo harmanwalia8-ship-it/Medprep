@@ -4,14 +4,14 @@ This is the beginning of the Android source project reconstructed from the user'
 
 ## What is preserved
 
-- The **original 7,463-line HTML/JavaScript** implementation and bundled PDF.js engine are in `app/src/main/assets`. It retains the Prepladder, Marrow, HTML QBank and grand-test import/parsing paths and the current test/study/bookmark UI.
+- The **original 7,463-line HTML/JavaScript** implementation is in `app/src/main/assets/index.html`. The same PDF.js 3.11.174 engine is downloaded and checksum-verified during builds, or can be extracted from the original APK. It retains the Prepladder, Marrow, HTML QBank and grand-test import/parsing paths and the current test/study/bookmark UI.
 - Android WebView runs under the **same origin**, `https://appassets.androidplatform.net/index.html`, and app ID **`app.qbankpractice`** to preserve existing IndexedDB on eligible signed updates.
 - Android file chooser supports multiple PDF/HTML imports; original progress/backups continue through the WebView bridge and Android Storage Access Framework (including a user-selected Google Drive document).
-- The signed APK was not rebuilt or installation-tested in this environment. **Do not uninstall v1.8.1** until an upgrade path and backup are verified.
+- The signed APK was not rebuilt or installation-tested locally in this environment. **Do not uninstall v1.8.1** until an upgrade path and backup are verified.
 
 ## Build
 
-Open this directory in Android Studio with Android SDK 35 and JDK 17. Allow Gradle to sync, then build the Android app. Gradle wrapper is not bundled; Android Studio can generate it. AGP 8.7.3 and Kotlin 2.0.21 are configured.
+Open this directory in Android Studio with Android SDK 35 and JDK 17. Allow Gradle to sync, then build the Android app. Gradle wrapper is not bundled; Android Studio can generate it. AGP 8.7.3 and Kotlin 2.0.21 are configured. A GitHub Actions workflow builds a **separate** debug app (`app.qbankpractice.dev`) without touching your installed v1.8.1 data. For the original bundled fonts and exact PDF.js assets, run `python scripts/extract-original-assets.py /path/to/Medprep-1.8.1.apk`.
 
 ## Signing / data continuity
 
