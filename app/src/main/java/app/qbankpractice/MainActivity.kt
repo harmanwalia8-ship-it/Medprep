@@ -113,7 +113,7 @@ class MainActivity : Activity() {
             101 -> { syncUri = uri; callback(kind,true,"ok") }
             102 -> {
                 syncUri = uri
-                background(kind) { contentResolver.openOutputStream(uri,"wt")!!.use { it.write("{}".toByteArray()) }; "ok" }
+                background(kind) { contentResolver.openOutputStream(uri,"wt")!!.use { it.write(ByteArray(0)) }; "ok" }
             }
             103 -> {
                 val contents = pendingBackup ?: ""
