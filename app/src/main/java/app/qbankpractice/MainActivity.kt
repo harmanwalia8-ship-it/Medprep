@@ -52,7 +52,7 @@ class MainActivity : Activity() {
                 request.url.host != "appassets.androidplatform.net"
         }
         web.webChromeClient = object : WebChromeClient() {
-            override fun onShowFileChooser(w: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+            override fun onShowFileChooser(w: WebView, callback: ValueCallback<Array<Uri>>, params: WebChromeClient.FileChooserParams): Boolean {
                 pickedFiles?.onReceiveValue(null)
                 pickedFiles = callback
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -107,7 +107,7 @@ class MainActivity : Activity() {
         val kind = when(requestCode) { 101,102 -> "choose"; 103 -> "save"; 104 -> "open"; else -> return }
         val uri = result?.data
         if (resultCode != RESULT_OK || uri == null) { callback(kind,false,"cancelled"); return }
-        val grants = (result.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
+        val grants = ((result?.flags ?: 0) and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
         try { if (grants != 0) contentResolver.takePersistableUriPermission(uri, grants) } catch (_: SecurityException) {}
         when (requestCode) {
             101 -> { syncUri = uri; callback(kind,true,"ok") }
