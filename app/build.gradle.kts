@@ -1,3 +1,6 @@
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -53,11 +56,11 @@ val preparePdfJs = tasks.register("preparePdfJs") {
                 val url = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/" + name
                 val tmp = directory.resolve(name + ".tmp")
                 try {
-                    java.net.URI(url).toURL().openStream().use { input -> tmp.outputStream().use { input.copyTo(it) } }
+                    URI(url).toURL().openStream().use { input -> tmp.outputStream().use { input.copyTo(it) } }
                     tmp.copyTo(dest, overwrite = true)
                 } finally { tmp.delete() }
             }
-            val actual = java.security.MessageDigest.getInstance("SHA-256")
+            val actual = MessageDigest.getInstance("SHA-256")
                 .digest(dest.readBytes()).joinToString("") { b -> "%02x".format(b.toInt() and 0xff) }
             check(actual.equals(expectedHash, ignoreCase = true)) {
                 "Unexpected PDF.js asset " + name + " checksum. Copy the original v1.8.1 assets or verify the CDN download."
