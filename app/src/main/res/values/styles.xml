@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.Medprep" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#ECF0F3</item>
+        <item name="android:navigationBarColor">#ECF0F3</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">#ECF0F3</item>
+    </style>
+</resources>
