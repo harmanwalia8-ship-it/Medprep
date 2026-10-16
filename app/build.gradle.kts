@@ -13,6 +13,11 @@ android {
         versionName = "1.8.2-dev"
     }
     buildTypes {
+        debug {
+            // Side-by-side install: debug builds never overwrite the user’s existing Medprep data.
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-debug"
+        }
         release {
             isMinifyEnabled = false
             isShrinkResources = false
