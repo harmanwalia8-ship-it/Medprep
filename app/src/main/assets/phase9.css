@@ -1,0 +1,9 @@
+/* Phase 9: minimal, collapsed build diagnostics (off the main learning flow). */
+.mp9-about{margin:13px 0 0;border-top:1px solid var(--line);padding:9px 0 1px}
+.mp9-about summary{cursor:pointer;font-weight:600;color:var(--muted);font-size:12px;user-select:none}
+.mp9-about summary::marker{color:var(--accent)}
+.mp9-build-info{margin:14px 0 9px;display:grid;gap:9px}
+.mp9-build-row{display:grid;grid-template-columns:minmax(80px,130px) minmax(0,1fr);gap:10px;font-size:12px}
+.mp9-build-label{color:var(--muted)}
+.mp9-build-value{color:var(--ink);font-weight:500;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.mp9-copy{font-size:12px;min-height:36px}
