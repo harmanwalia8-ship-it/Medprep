@@ -51,6 +51,6 @@ assert.ok(html.includes('var htmlScan = await restoreHtmlQbankSources'),'Manual 
 
 assert.ok(html.includes('files.push({ fp:"key:" + t.fp'), 'Grand-test answer keys must be included in sync PDFs');
 assert.ok(html.includes('await addTestFiles(input, null, prior ? fp : null, true)'), 'Downloaded test + key PDFs must be paired');
-assert.ok(html.includes('NATIVE.cloudSync(DEV, mine, cloudCatalog())'), 'Cloud bridge must upload library assignment catalog');
+assert.ok(html.includes('NATIVE.cloudSync(DEV, mine, cloudCatalog(), JSON.stringify(cloudHidden()))'), 'Cloud bridge must upload library metadata and local-only removal list');
 assert.ok(html.includes('emptyDriveRestore'), 'Fresh tablet must have Google Drive restore entry');
 console.log('PASS: scanner exports, HTML import, answer/explanation/PYQ, PDF vault, syntax, native sync');
