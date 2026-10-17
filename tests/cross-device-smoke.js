@@ -8,7 +8,7 @@ assert.ok(start>=0&&stop>start,'Missing progress schema');
 const mergeStart=html.indexOf('function mergeDocs(A, B)', stop);
 const mergeStop=html.indexOf('// a fingerprint of a document', mergeStart);
 assert.ok(mergeStart>stop&&mergeStop>mergeStart,'Missing progress merge function');
-const sandbox={Map,Object,console};
+const sandbox={Map,Object,console,DOC_V:4};
 vm.runInNewContext(html.slice(start,stop)+'\n'+html.slice(mergeStart,mergeStop),sandbox);
 const mk=sandbox.emptyDoc,merge=sandbox.mergeDocs;
 const phone=mk(),tablet=mk();
