@@ -269,6 +269,52 @@ class PdfVault(context: Context) {
         } finally { staging.deleteRecursively() }
     }
 
+    /** Cloud transfer uses verified local PDF files and does not expose arbitrary paths. */
+    @Synchronized fun cloudPdf(fp: String, checksum: String): File? {
+        if (!safeFp(fp) || !Regex("^[a-f0-9]{64}$").matches(checksum)) return null
+        val file = target(fp)
+        val records = rows()
+        for (i in 0 until records.length()) {
+            val rec = records.optJSONObject(i) ?: continue
+            if (rec.optString("fp") == fp && rec.optString("sha256") == checksum &&
+                file.isFile && file.length() == rec.optLong("size") &&
+                isPdf(file) && fileHash(file) == checksum) return file
+        }
+        return null
+    }
+
+    /** Validate a Drive download before publishing it to the device vault. */
+    @Synchronized fun cloudRestore(
+        fp: String, name: String, size: Long, checksum: String, source: InputStream
+    ): Boolean {
+        if (!safeFp(fp) || size !in 1..maxPdf ||
+            !Regex("^[a-f0-9]{64}$").matches(checksum)) return false
+        if (cloudPdf(fp, checksum) != null) return true
+        val tmp = File(root, hashText(fp) + ".cloudpartial")
+        try {
+            FileOutputStream(tmp).use { output ->
+                var total = 0L
+                val buf = ByteArray(128 * 1024)
+                while (true) {
+                    val n = source.read(buf)
+                    if (n < 0) break
+                    total += n
+                    check(total <= size && total <= maxPdf) { "Cloud PDF exceeds expected size" }
+                    output.write(buf, 0, n)
+                }
+                output.fd.sync()
+            }
+            check(tmp.length() == size && isPdf(tmp) && fileHash(tmp) == checksum) {
+                "Damaged cloud PDF: " + safeName(name)
+            }
+            val dest = target(fp)
+            if (dest.exists()) check(dest.delete()) { "Cannot replace PDF" }
+            check(tmp.renameTo(dest)) { "Cannot save downloaded PDF" }
+            putRecord(fp, name, size, checksum)
+            return true
+        } finally { tmp.delete() }
+    }
+
     /** Single-use progress handoff; never replay stale data on later imports. */
     @Synchronized fun takeRestoredProgress(): String {
         if (!pendingProgress.isFile) return ""
