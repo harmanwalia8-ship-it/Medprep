@@ -22,6 +22,18 @@ assert.match(build,/versionNameSuffix = "-next"/);
 assert.match(build,/signingConfig = null/);
 assert.match(read('app/src/next/res/values/strings.xml'),/Medprep Next/);
 assert.match(manifest,/android:label="@string\/app_name"/);
+assert.match(manifest,/android:icon="@mipmap\/ic_launcher"/);
+assert.match(manifest,/android:roundIcon="@mipmap\/ic_launcher_round"/);
+const icon=read('app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml');
+const roundIcon=read('app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml');
+const foreground=read('app/src/main/res/drawable/ic_medprep_launcher_foreground.xml');
+assert.match(icon,/<adaptive-icon/);
+assert.match(roundIcon,/<adaptive-icon/);
+assert.match(icon,/@color\/medprep_icon_background/);
+assert.match(icon,/@drawable\/ic_medprep_launcher_foreground/);
+assert.match(foreground,/<vector/);
+assert.match(foreground,/android:pathData=/);
+
 assert.match(read('.github/workflows/android-debug.yml'),/assembleNext/);
 assert.match(read('.github/workflows/android-debug.yml'),/app\.qbankpractice\.next/);
 assert.match(build,/versionName = "1\.9\.0-rc2"/);
