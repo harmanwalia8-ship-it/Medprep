@@ -791,6 +791,7 @@ b,strong{font-weight:700}
       <span class="gt-tx"><b>Custom test</b><span>Your own set: subjects, lessons, PYQs, wrong or unseen questions; practise or sit it timed</span></span>
       <span class="gt-go" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M7.5 4.5L13 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
     </button>
+    <button type="button" class="gtentry" id="mp7Open"><span class="gt-ic" aria-hidden="true">✦</span><span class="gt-tx"><b>Study insights</b><span>Revision, weak topics, analytics and collections</span></span><span class="gt-go" aria-hidden="true">›</span></button>
     <button type="button" class="gtentry" id="openTests">
       <span class="gt-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M9 3.5h6M12 3.5v3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="14" r="7.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 14V10.2M12 14l2.6 2.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></span>
       <span class="gt-tx"><b>Grand tests</b><span id="gtEntrySub">DBMCI, BTR and other test papers, timed like the exam</span></span>
@@ -892,6 +893,7 @@ b,strong{font-weight:700}
           <div class="mp-quiz-progress-top"><span>YOUR PROGRESS</span><span id="mpQuizProgressLabel">Question progress</span></div>
           <div class="mp-quiz-progress-track" id="mpQuizProgressTrack"><i aria-hidden="true"></i></div>
         </div>
+        <button class="btn" type="button" id="mp7CollectionSave" aria-label="Save current question to collection" title="Save to collection"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg><span>Save</span></button>
         <button class="mp-focus-toggle" type="button" id="mpFocusToggle" aria-pressed="false" aria-label="Enter distraction-free study mode">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H4v4M16 3h4v4M8 21H4v-4M16 21h4v-4"/></svg><span data-mp-focus-label>Focus mode</span>
         </button>
@@ -916,6 +918,17 @@ b,strong{font-weight:700}
     <div id="qmain"></div>
   </section>
 
+<section class="view" id="v-insights" hidden>
+<div class="qrow"><button class="back" id="mp7Back" type="button">‹ Library</button></div>
+<div class="mp7-heading"><p class="eyebrow">Your preparation, in focus</p><h1 class="h1">Study insights</h1><p class="note">Private statistics calculated offline from your answers.</p></div>
+<div class="mp7-grid"><div class="mp7-metric"><b id="mp7Due">0</b><span>Due for revision</span></div><div class="mp7-metric"><b id="mp7Week">0</b><span>Due this week</span></div><div class="mp7-metric"><b id="mp7Answered">0</b><span>Graded answers · 7 days</span></div><div class="mp7-metric"><b id="mp7Accuracy">—</b><span>Seven-day accuracy</span></div></div>
+<div class="mp7-two"><div>
+<section class="mp7-panel"><h2>Daily practice</h2><p class="note">Graded answers from practice and grand tests</p><div class="mp7-trend" id="mp7Trend" role="img" aria-label="Daily answered questions"></div></section>
+<section class="mp7-panel"><h2>Revision calendar</h2><p class="note">Scheduled from mistakes, uncertain and slow answers.</p><div class="mp7-forecast" id="mp7Forecast"></div><button class="btn primary" type="button" id="mp7Revise">Revise due questions</button></section>
+</div><div>
+<section class="mp7-panel"><h2>Weak topics</h2><p class="note">Based on the latest graded attempt for each question.</p><div id="mp7Weak"></div></section>
+<section class="mp7-panel"><h2>Your collections</h2><p class="note">Build your own sets, synced by question IDs.</p><div class="mp7-new"><label class="sr" for="mp7Name">Collection name</label><input class="search" type="text" id="mp7Name" maxlength="60" placeholder="e.g. Pathology to revise"><button class="btn primary" id="mp7Create" type="button">Create</button></div><p class="note" id="mp7Status" role="status"></p><div id="mp7Collections"></div></section>
+</div></div></section>
   <!-- settings -->
   <section class="view" id="v-settings" hidden>
     <div class="qrow"><button class="back" type="button" id="settingsBack"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M12.5 4.5L7 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Done</button></div>
@@ -1076,6 +1089,7 @@ b,strong{font-weight:700}
         <div class="seg" role="group" aria-label="QBank"><button type="button" class="segbtn" data-ctbank="prepladder" aria-pressed="true">Prepladder</button><button type="button" class="segbtn" data-ctbank="marrow" aria-pressed="false">Marrow</button></div>
         <button type="button" class="pickrow" id="ctTopics" aria-haspopup="dialog"><span>Subjects and lessons</span><b id="ctScope">All</b><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M7.5 4.5L13 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <label class="switch" for="ctPyq"><input type="checkbox" id="ctPyq"><span class="sw" aria-hidden="true"></span><span>PYQs only</span></label>
+        <label class="add-label" id="ctTagWrap" for="ctTag" hidden>PYQ examination tag <select class="search" id="ctTag"><option value="all">All PYQs</option><option value="recentNEET">Recent NEET</option><option value="AIIMS">AIIMS / INI-CET</option></select></label>
         <p class="set-sub">Only questions that are</p>
         <div class="filters" id="ctInc" role="group" aria-label="Only questions that are"></div>
         <p class="note" id="ctIncNote"></p>
@@ -1134,6 +1148,7 @@ b,strong{font-weight:700}
   </section>
 </div>
 
+<div class="mp7-picker" id="mp7Picker" role="dialog" aria-modal="true" aria-labelledby="mp7PickerTitle" hidden><div class="mp7-dialog"><div class="mp7-dialog-head"><div><p class="eyebrow">Save this question</p><h2 id="mp7PickerTitle">Add to collection</h2><p class="note" id="mp7PickerQuestion"></p></div><button type="button" class="iconbtn" id="mp7PickerClose" aria-label="Close collection picker">×</button></div><div id="mp7PickerList"></div><div class="mp7-new"><label class="sr" for="mp7NewPicker">New collection name</label><input type="text" class="search" id="mp7NewPicker" maxlength="60" placeholder="New collection"><button type="button" class="btn primary" id="mp7PickerCreate">Create &amp; save</button></div></div></div>
 <input class="sr" type="file" id="file" accept="application/pdf,.pdf,text/html,.html,.htm" multiple>
 <input class="sr" type="file" id="testFile" accept="application/pdf,.pdf" multiple>
 <input class="sr" type="file" id="keyFile" accept="application/pdf,.pdf">
@@ -1240,8 +1255,10 @@ b,strong{font-weight:700}
 <link rel="stylesheet" href="phase3.css">
 <link rel="stylesheet" href="phase6.css">
 <link rel="stylesheet" href="phase6-accent.css">
+<link rel="stylesheet" href="phase7.css">
 <script>window.__ANDROID__ = true;</script>
 <script src="pdf.min.js"></script>
+<script src="phase7-core.js"></script>
 <script>
 /* QBank PDF parser. Runs in the browser (pdf.js) and in node for testing. */
 var QParse = (function () {
@@ -3550,7 +3567,7 @@ if (typeof module !== "undefined") module.exports = TParse;
   }
 
   function show(view) {
-    ["v-open", "v-library", "v-lessons", "v-loading", "v-quiz", "v-settings", "v-tests", "v-ptest", "v-bm", "v-nb", "v-build"].forEach(function (id) { $(id).hidden = id !== view; });
+    ["v-open", "v-library", "v-lessons", "v-loading", "v-quiz", "v-settings", "v-tests", "v-ptest", "v-bm", "v-nb", "v-build", "v-insights"].forEach(function (id) { $(id).hidden = id !== view; });
     $("actions").hidden = true;
     closePanels();
     if (view !== "v-quiz") { syncTimer(); syncExam(); }
@@ -7999,5 +8016,6 @@ if (typeof module !== "undefined") module.exports = TParse;
 </nav>
 <script src="phase3.js"></script>
 <script src="phase6.js"></script>
+<script src="phase7-ui.js"></script>
 </body>
 </html>
