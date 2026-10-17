@@ -174,13 +174,25 @@ class DriveCloud(private val vault: PdfVault, private val html: HtmlVault) {
      * Called only after explicit Google authorization. Remote revisions are sharded by device,
      * so one phone cannot overwrite another phone/tablet's progress file.
      */
-    @Synchronized fun sync(token: String, device: String, progress: String, catalog: String): String {
+    @Synchronized fun sync(token: String, device: String, progress: String, catalog: String, hidden: String): String {
         require(Regex("^[a-zA-Z0-9_-]{4,80}$").matches(device)) { "Invalid device ID" }
         require(progress.toByteArray().size <= maxProgressBytes &&
                 JSONObject(progress).optString("medprep") == "sync") { "Invalid study snapshot" }
         require(catalog.toByteArray(Charsets.UTF_8).size <= 1024 * 1024 &&
             JSONObject(catalog).optInt("version") == 1 &&
             JSONObject(catalog).optJSONArray("subjects") != null) { "Invalid study library catalog" }
+        // Each device can remove an original locally without deleting its Drive backup.
+        // The exclusion is local and never published to the other phone or tablet.
+        require(hidden.toByteArray(StandardCharsets.UTF_8).size <= 128 * 1024) {
+            "Device removal list too large"
+        }
+        val hiddenRows = JSONArray(hidden)
+        check(hiddenRows.length() <= 4000) { "Too many locally removed files" }
+        val excluded = HashSet<String>()
+        for (i in 0 until hiddenRows.length()) {
+            val fp = hiddenRows.optString(i, "")
+            if (fp.isNotEmpty() && fp.length <= 512 && !fp.contains('\u0000')) excluded.add(fp)
+        }
         val remote = list(token)
         var uploaded = 0
         var downloaded = 0
@@ -213,6 +225,7 @@ class DriveCloud(private val vault: PdfVault, private val html: HtmlVault) {
         for ((sha, r) in remotePdfByDigest) {
             if (sha in have) continue
             val fp = r.props.optString("fp")
+            if (fp in excluded) continue
             val name = r.props.optString("originalName", "Restored-QBank.pdf")
             // No guessed IDs or metadata: cloud files created by this app carry source fingerprint.
             if (fp.isBlank() || fp.length > 120 || name.isBlank() ||
@@ -257,6 +270,7 @@ class DriveCloud(private val vault: PdfVault, private val html: HtmlVault) {
         for ((sha, item) in remoteHtmlBySha) {
             if (sha in localHtmlDigests) continue
             val fp = item.props.optString("fp")
+            if (fp in excluded) continue
             val name = item.props.optString("originalName", "Restored-QBank.html")
             if (!Regex("^html:[a-f0-9]{8,80}$").matches(fp) ||
                 item.props.optString("sha256") != sha) continue
