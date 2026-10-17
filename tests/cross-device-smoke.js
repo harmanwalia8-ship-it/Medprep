@@ -1,0 +1,36 @@
+#!/usr/bin/env node
+// Two-device offline conflict test for original deterministic mergeDocs.
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict'),path=require('path');
+const html=fs.readFileSync(path.join(__dirname,'../app/src/main/assets/index.html'),'utf8');
+const start=html.indexOf('function emptyDoc()');
+const stop=html.indexOf('function syncState()',start);
+assert.ok(start>=0&&stop>start,'Missing progress schema');
+const mergeStart=html.indexOf('function mergeDocs(A, B)', stop);
+const mergeStop=html.indexOf('// a fingerprint of a document', mergeStart);
+assert.ok(mergeStart>stop&&mergeStop>mergeStart,'Missing progress merge function');
+const sandbox={Map,Object,console};
+vm.runInNewContext(html.slice(start,stop)+'\n'+html.slice(mergeStart,mergeStop),sandbox);
+const mk=sandbox.emptyDoc,merge=sandbox.mergeDocs;
+const phone=mk(),tablet=mk();
+phone.led.p=[{q:'PL-MED-1-1',t:1000,c:1,ok:1}];
+tablet.led.t=[{q:'PL-MED-1-2',t:1001,c:2,ok:0}];
+phone.bm['PL-MED-1-1']={t:1000,on:1};
+tablet.bm['PL-MED-1-1']={t:1005,on:0};
+tablet.bm['PL-MED-1-2']={t:1003,on:1};
+phone.att['GT-1']={t:1020,a:{id:'GT-1',score:40}};
+tablet.att['GT-2']={t:1030,a:{id:'GT-2',score:60}};
+phone.les['PL-MED|1']={t:1020,s:{born:500,order:[1,2],ans:{1:1},ok:{1:1}}};
+tablet.les['PL-MED|1']={t:1030,s:{born:500,order:[1,2],ans:{2:2},ok:{2:1}}};
+const joined=merge(phone,tablet);
+assert.equal(joined.led.p.length,1,'Phone ledger retained');
+assert.equal(joined.led.t.length,1,'Tablet ledger retained');
+assert.equal(joined.bm['PL-MED-1-1'].on,0,'Recent bookmark deletion retained');
+assert.equal(joined.bm['PL-MED-1-2'].on,1,'New tablet bookmark retained');
+assert.equal(Object.keys(joined.att).length,2,'Distinct test attempts retained');
+assert.equal(joined.les['PL-MED|1'].s.ans[1],1,'Phone answer retained');
+assert.equal(joined.les['PL-MED|1'].s.ans[2],2,'Tablet answer retained');
+const reverse=merge(tablet,phone);
+assert.equal(reverse.led.p.length,1);
+assert.equal(reverse.led.t.length,1);
+assert.equal(reverse.bm['PL-MED-1-1'].on,0);
+console.log('PASS: offline phone+tablet answers, bookmarks, deletes and test attempts merge');
