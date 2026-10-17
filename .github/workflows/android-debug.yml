@@ -29,6 +29,8 @@ jobs:
         run: node tests/phase6-theme-smoke.js
       - name: Verify Phase 7 study intelligence, PYQ tags and collections
         run: node tests/phase7-smoke.js
+      - name: Verify Phase 8 recovery and data-safety guarantees
+        run: node tests/phase8-recovery-smoke.js
       - name: Verify two-device offline progress merge
         run: node tests/cross-device-smoke.js
       - name: Verify Marrow chapter IDs across phone and tablet
