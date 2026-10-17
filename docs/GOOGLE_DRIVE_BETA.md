@@ -20,6 +20,19 @@ Google documentation:
 - https://developer.android.com/identity/authorization
 - https://developers.google.com/android/reference/com/google/android/gms/auth/api/identity/AuthorizationClient
 
+### Stable development signing (Phase 5)
+
+The Android project now accepts optional signing credentials from environment variables, so builds can reuse the same certificate across phones, tablets and updates. For the CI debug build, add the following GitHub Actions **repository secrets**, not Git-tracked files:
+
+- `MEDPREP_DEBUG_KEYSTORE_BASE64`: base64-encoded dedicated development `.jks` certificate
+- `MEDPREP_DEBUG_STORE_PASSWORD`
+- `MEDPREP_DEBUG_KEY_ALIAS`
+- `MEDPREP_DEBUG_KEY_PASSWORD`
+
+With these configured, the workflow reconstructs the test keystore only inside the build runner, and Gradle signs `app.qbankpractice.dev` with it. Register that certificate's SHA-1 and debug package in Google's Android OAuth client configuration. When absent, Android's ephemeral default debug key is used, which may change across runners and break updates/OAuth registration. Do **not** use a production signing key for the debug application.
+
+For local release builds, Gradle reads `MEDPREP_RELEASE_KEYSTORE`, `MEDPREP_RELEASE_STORE_PASSWORD`, `MEDPREP_RELEASE_KEY_ALIAS`, and `MEDPREP_RELEASE_KEY_PASSWORD` from environment variables. The provided original release signing key remains out of Git history.
+
 ## How this beta sync works
 
 - Imported PDFs and original HTML QBanks are mirrored in Android app-private storage, identified by SHA-256. Drive appData stores `mp_pdf_<sha256>.pdf` and `mp_html_<sha256>.html` objects per content hash, with original filename and parser fingerprint metadata.
