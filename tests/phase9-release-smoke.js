@@ -15,7 +15,7 @@ const release=read('.github/workflows/android-release-candidate.yml');
 const script=read('app/src/main/assets/phase9.js');
 assert.match(build,/applicationId = "app\.qbankpractice"/);
 assert.match(build,/applicationIdSuffix = "\.dev"/);
-assert.match(build,/versionCode = 10900/);
+assert.match(build,/versionCode = 10901/);
 assert.match(build,/create\("next"\)/);
 assert.match(build,/applicationIdSuffix = "\.next"/);
 assert.match(build,/versionNameSuffix = "-next"/);
@@ -24,7 +24,7 @@ assert.match(read('app/src/next/res/values/strings.xml'),/Medprep Next/);
 assert.match(manifest,/android:label="@string\/app_name"/);
 assert.match(read('.github/workflows/android-debug.yml'),/assembleNext/);
 assert.match(read('.github/workflows/android-debug.yml'),/app\.qbankpractice\.next/);
-assert.match(build,/versionName = "1\.9\.0-rc1"/);
+assert.match(build,/versionName = "1\.9\.0-rc2"/);
 assert.match(build,/require\(!mpDebugProvided \|\| mpDebugConfigured\)/);
 assert.match(build,/require\(!mpReleaseProvided \|\| mpReleaseConfigured\)/);
 assert.match(build,/check\(mpReleaseConfigured\)/);
@@ -52,7 +52,7 @@ assert.match(release,/gradle --no-daemon :app:testDebugUnitTest :app:assembleRel
 assert.match(release,/apksigner/);
 assert.match(release,/ACTUAL.*EXPECTED/);
 assert.match(release,/aapt/);
-assert.match(release,/name='app\.qbankpractice' versionCode='10900' versionName='1\.9\.0-rc1'/);
+assert.match(release,/name='app\.qbankpractice' versionCode='10901' versionName='1\.9\.0-rc2'/);
 assert.match(release,/unzip -Z1/);
 assert.match(release,/sha256sum/);
 assert.match(release,/actions\/upload-artifact@v4/);
@@ -72,8 +72,8 @@ const details=control('mp9AppDetails'),content=control('mp9BuildInfo'),copy=cont
 let reads=0,copied="";
 const bridge={
  buildInfo:()=>{reads++;return JSON.stringify({
-  packageName:'app.qbankpractice.dev',versionName:'1.9.0-rc1-debug',
-  versionCode:10900,debuggable:true,certificateSha256:'AB'.repeat(32),
+  packageName:'app.qbankpractice.dev',versionName:'1.9.0-rc2-debug',
+  versionCode:10901,debuggable:true,certificateSha256:'AB'.repeat(32),
   certificateSha1:'CD'.repeat(20)
  });},
  copyText:(text)=>{copied=text;}
@@ -92,7 +92,7 @@ assert.equal(copy.hidden,false);
 copy.fire('click');
 assert.match(copied,/Signing SHA-256: ABAB/);
 assert.match(copied,/OAuth SHA-1: CDCD/);
-assert.match(copied,/Version: 1\.9\.0-rc1-debug/);
+assert.match(copied,/Version: 1\.9\.0-rc2-debug/);
 assert.equal(copy.textContent,'Copied');
 details.open=false;details.fire('toggle');
 assert.equal(copy.textContent,'Copy build details');
@@ -109,7 +109,7 @@ try {
  fs.writeFileSync(aapt, [
   '#!/bin/bash',
   'if [[ "$3" == *old.apk ]]; then code=10802; app=app.qbankpractice;',
-  'else code=10900; app=app.qbankpractice; fi',
+  'else code=10901; app=app.qbankpractice; fi',
   'if [[ "${MOCK_CASE:-}" == "wrong-package" && "$3" == *new.apk ]]; then app=app.qbankpractice.dev; fi',
   'if [[ "${MOCK_CASE:-}" == "downgrade" && "$3" == *new.apk ]]; then code=10700; fi',
   'echo "package: name=\x27$app\x27 versionCode=\x27$code\x27 versionName=\x271.9.0\x27"'
