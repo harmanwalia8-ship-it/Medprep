@@ -3641,8 +3641,8 @@ if (typeof module !== "undefined") module.exports = TParse;
     var e = lessonEntry(fp, i);
     QIDX[fp] = QIDX[fp] || { lessons: {} };
     var usable = data.questions.filter(function (q) { return q.ans != null && q.opts.length >= 2; });
-    QIDX[fp].lessons[i] = { pyq: isPyqTitle(e && e.title), ns: usable.map(function (q) { return q.n; }) };
-    if (data.kind === "m") QIDX[fp].lessons[i].pyqNs = usable.filter(function (q) { return q.pyq; }).map(function (q) { return q.n; });
+    QIDX[fp].lessons[i] = { pyq: isPyqTitle(e && e.title), ns: usable.map(function (q) { return q.n; }), tagNs: MedprepStudy.tagIndex(usable) };
+    if (data.kind === "m" || isHtml(fp)) QIDX[fp].lessons[i].pyqNs = usable.filter(function (q) { return q.pyq; }).map(function (q) { return q.n; });
     saveQidx(fp);
   }
   function attach(fp, i, data) {
@@ -3703,13 +3703,13 @@ if (typeof module !== "undefined") module.exports = TParse;
     if (LD[fp] && LD[fp][i]) return Promise.resolve(LD[fp][i]);
     return IDB.get(lessonKey(fp, i)).then(function (cached) {
       if (cached) {
-        if (!(QIDX[fp] && QIDX[fp].lessons[i])) indexLesson(fp, i, cached);
+        if (!(QIDX[fp] && QIDX[fp].lessons[i] && QIDX[fp].lessons[i].tagNs)) indexLesson(fp, i, cached);
         return opts.keep === false ? cached : attach(fp, i, cached);
       }
       return withLock(async function () {
         if (LD[fp] && LD[fp][i]) return LD[fp][i];
         var again = await IDB.get(lessonKey(fp, i));
-        if (again) { if (!(QIDX[fp] && QIDX[fp].lessons[i])) indexLesson(fp, i, again); return opts.keep === false ? again : attach(fp, i, again); }
+        if (again) { if (!(QIDX[fp] && QIDX[fp].lessons[i] && QIDX[fp].lessons[i].tagNs)) indexLesson(fp, i, again); return opts.keep === false ? again : attach(fp, i, again); }
         var L = lessonEntry(fp, i);
         if (!L) throw new Error("no lesson " + i);
         if (L.file) {
@@ -3848,7 +3848,7 @@ if (typeof module !== "undefined") module.exports = TParse;
       var usable = L.questions.filter(function (q) { return q.ans != null && q.opts.length >= 2; });
       var pyqNs = usable.filter(function (q) { return q.pyq; }).map(function (q) { return q.n; });
       toc.push({ i: i, title: L.title, count: L.questions.length, pyq: pyqNs.length });
-      qidx.lessons[i] = { pyq: pyqNs.length > 0, ns: usable.map(function (q) { return q.n; }), pyqNs: pyqNs };
+      qidx.lessons[i] = { pyq: pyqNs.length > 0, ns: usable.map(function (q) { return q.n; }), pyqNs: pyqNs, tagNs: MedprepStudy.tagIndex(usable) };
       entries.push(["lesson:" + fp + ":" + i + ":h1", { title: L.title, questions: L.questions, answersFound: true }]);
     });
     setLoad((k + 0.75) / n, label + "saving " + r.count.toLocaleString() + " questions");
@@ -6512,9 +6512,10 @@ if (typeof module !== "undefined") module.exports = TParse;
     current = null;
     if (kind === "nb") openNb();
     else if (kind === "ct") openBuilder();
+    else if (kind === "p7" && window.MedprepPhase7Screen) window.MedprepPhase7Screen.open();
     else { showLibrary(); window.scrollTo(0, 0); }
   }
-  function setBackLabel(kind) { return kind === "nb" ? "Notebook" : kind === "ct" ? "Custom test" : "Subjects"; }
+  function setBackLabel(kind) { return kind === "nb" ? "Notebook" : kind === "ct" ? "Custom test" : kind === "p7" ? "Study insights" : "Subjects"; }
 
   /* ---------- custom exams: the test engine with questions from anywhere ---------- */
   function cxStore() { var c = store.cx || (store.cx = {}); c.active = c.active || {}; c.done = c.done || []; return c; }
@@ -6641,6 +6642,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     if (!d.n) d.n = 20;
     if (d.mode !== "exam") d.mode = "practice";
     if (d.pace == null) d.pace = "1";
+    if (!["all", "recentNEET", "AIIMS"].includes(d.pyqTag)) d.pyqTag = "all";
     return d;
   }
   function ctSubjects(d) { return LIB.filter(function (x) { return bankOf(x.fp) === d.bank; }); }
@@ -6652,7 +6654,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     ctSubjects(d).forEach(function (x) {
       if (!ctSubjectOn(d, x)) return;
       tocOf(x.fp).forEach(function (e) {
-        if (!ctLessonOn(d, x, e) || (d.pyq && !isPyqTitle(e.title) && !e.file)) return;
+        if (!ctLessonOn(d, x, e) || (d.pyq && d.pyqTag !== "recentNEET" && d.pyqTag !== "AIIMS" && !isPyqTitle(e.title) && !e.file && !(QIDX[x.fp] && QIDX[x.fp].lessons[e.i] && (QIDX[x.fp].lessons[e.i].pyqNs || []).length))) return;
         out.push({ fp: x.fp, i: e.i });
       });
     });
@@ -6664,7 +6666,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     lessons.forEach(function (j) {
       var L = QIDX[j.fp] && QIDX[j.fp].lessons[j.i];
       if (!L) return;
-      (d.pyq ? (L.pyqNs || (L.pyq ? L.ns : [])) : L.ns).forEach(function (n) { keys.push(j.fp + "|" + j.i + "|" + n); });
+      (d.pyq && d.pyqTag && d.pyqTag !== "all" ? ((L.tagNs || {})[d.pyqTag] || []) : d.pyq ? (L.pyqNs || (L.pyq ? L.ns : [])) : L.ns).forEach(function (n) { keys.push(j.fp + "|" + j.i + "|" + n); });
     });
     if (!d.inc.length) return keys;
     return keys.filter(function (k) {
@@ -6690,7 +6692,7 @@ if (typeof module !== "undefined") module.exports = TParse;
   function ctTitle(d) {
     var subs = ctSubjects(d).filter(function (x) { return ctSubjectOn(d, x); }), inc = d.inc.map(function (f) { return INC.filter(function (x) { return x[0] === f; })[0][1].toLowerCase(); });
     var what = subs.length === 1 ? subs[0].subject : subs.length === ctSubjects(d).length ? bankName(d.bank) : subs.length + " subjects";
-    return what + (d.pyq ? " · PYQs" : "") + (inc.length ? " · " + inc.join(", ") : "");
+    return what + (d.pyq ? " · " + (d.pyqTag && d.pyqTag !== "all" ? d.pyqTag === "recentNEET" ? "Recent NEET" : "AIIMS / INI-CET" : "PYQs") : "") + (inc.length ? " · " + inc.join(", ") : "");
   }
   function openBuilder() { current = null; show("v-build"); renderBuilder(); window.scrollTo(0, 0); }
   function renderBuilder() {
@@ -6704,6 +6706,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     document.querySelectorAll("#v-build [data-ctbank]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.ctbank === d.bank)); });
     $("ctScope").textContent = scopeText(d);
     $("ctPyq").checked = !!d.pyq;
+    $("ctTagWrap").hidden = !d.pyq; $("ctTag").value = d.pyqTag;
     $("ctInc").innerHTML = INC.map(function (x) { return '<button type="button" class="fchip" data-inc="' + x[0] + '" aria-pressed="' + (d.inc.indexOf(x[0]) >= 0) + '">' + x[1] + '</button>'; }).join("");
     $("ctIncNote").textContent = d.inc.length ? "Questions that are any of these." : "None picked: any question can come up.";
     $("ctSizes").innerHTML = CT_SIZES.map(function (n) { return '<button type="button" class="fchip" data-ctn="' + n + '" aria-pressed="' + (d.n === n) + '">' + n + '</button>'; }).join("");
@@ -6720,6 +6723,16 @@ if (typeof module !== "undefined") module.exports = TParse;
   }
   async function ctStart() {
     var d = ctDraft(), lessons = ctLessons(d);
+    if (d.pyq && d.pyqTag !== "all") {
+      // Cached old HTML imports get tag indexes without rescanning their source.
+      for (var ix=0;ix<lessons.length;ix++){
+        var jx=lessons[ix],item=QIDX[jx.fp] && QIDX[jx.fp].lessons[jx.i];
+        if(item && !item.tagNs){
+          var cached=await IDB.get(lessonKey(jx.fp,jx.i));
+          if(cached && Array.isArray(cached.questions))indexLesson(jx.fp,jx.i,cached);
+        }
+      }
+    }
     if (!lessons.length) { $("ctStatus").textContent = "Pick at least one subject or lesson."; return; }
     var need = lessons.filter(function (j) { return !(QIDX[j.fp] && QIDX[j.fp].lessons[j.i]); });
     if (need.length) {
@@ -7041,6 +7054,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     try {
       if (!$("v-library").hidden) { renderLibStats(); renderContinue($("libContinue"), null); renderSubjectList(); renderGtEntry(); bmEntryText(); nbEntryText(); renderRevCard(); renderMixCard(); }
       else if (!$("v-nb").hidden) renderNb();
+      else if (!$("v-insights").hidden && window.MedprepPhase7Screen) window.MedprepPhase7Screen.refresh();
       else if (!$("v-build").hidden) renderBuilder();
       else if (!$("v-lessons").hidden && cur) { var sy = window.scrollY; openSubject(cur); window.scrollTo(0, sy); }
       else if (!$("v-tests").hidden) renderTests();
@@ -7524,6 +7538,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     else if (t.dataset.tles) topicMark(t.dataset.tles.slice(0, t.dataset.tles.lastIndexOf("|")));
   });
   $("ctPyq").addEventListener("change", function (e) { ctDraft().pyq = e.target.checked; saveStore(); renderBuilder(); });
+  $("ctTag").addEventListener("change",function(e){ctDraft().pyqTag=e.target.value;saveStore();renderBuilder();});
   $("ctQt").addEventListener("change", function (e) { ctDraft().qt = e.target.checked; saveStore(); });
   $("topicSheet").addEventListener("click", function (e) { if (e.target === $("topicSheet")) closeTopics(false); });
   $("ctPresetName").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); savePreset(); } });
