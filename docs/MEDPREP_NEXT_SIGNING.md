@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | Launcher name | Medprep | Medprep Next |
 | Android application ID | `app.qbankpractice` | `app.qbankpractice.next` |
-| Version | Existing user's installed build | `1.9.0-rc1-next (10900)` |
+| Version | Existing user's installed build | `1.9.0-rc2-next (10901)` |
 | Signer | Older app's signer | Distinct private Medprep Next key |
 | Data | Original app-private database/storage unchanged | Separate private database/storage, empty on first install |
 
@@ -43,7 +43,7 @@ Compare the resulting APK's certificate SHA-256 to the owner's **private signing
 ## What was verified
 
 - CI passed QBank scanner, JavaScript regressions, archive/corruption Robolectric tests, PDF parser smoke tests and Android assembly on the parallel app build.
-- The native Android build verified the *unsigned* `next` APK's `app.qbankpractice.next` ID, `1.9.0-rc1-next (10900)` version, `Medprep Next` launcher label and essential packaged JS/PDF.js assets.
+- The native Android build verified the *unsigned* `next` APK's `app.qbankpractice.next` ID, `1.9.0-rc2-next (10901)` version, `Medprep Next` launcher label and essential packaged JS/PDF.js assets.
 - Its privately signed APK was checked offline by the official SDK `apksigner`: v2 and v3 signatures verified on API 26+, the signing certificate SHA-256 matched the separate JKS, and the APK ZIP and required offline study assets passed integrity checks.
 - **Not verified:** actual installation and launch on user's phone, Google OAuth account authorization, real PDF/HTML imports, cloud phone↔tablet convergence and UI behavior on physical devices. These must not be treated as passing merely because CI did.
 
