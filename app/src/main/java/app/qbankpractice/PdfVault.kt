@@ -226,11 +226,12 @@ class PdfVault(context: Context) {
         return valid.length() + htmlValid.length()
     }
     /** Check ZIP names, sizes, SHA-256 and PDF headers before restoring anything. */
-    @Synchronized fun importZip(input: InputStream): Int {
+    @Synchronized fun importZip(input: InputStream, htmlVault: HtmlVault? = null): Int {
         val staging = File(root, "restore_temp").also { it.deleteRecursively(); it.mkdirs() }
         pendingProgress.delete()
         try {
             var proposed: JSONArray? = null
+            var proposedHtml: JSONArray? = null
             var progressEnvelope: String? = null
             var total = 0L
             val discovered = HashSet<String>()
@@ -252,6 +253,22 @@ class PdfVault(context: Context) {
                         check(doc.optInt("version") == 1)
                         proposed = doc.getJSONArray("files")
                         check(proposed!!.length() <= maxFiles)
+                    } else if (name == "html-manifest.json") {
+                        check(proposed != null && proposedHtml == null && htmlVault != null) {
+                            "Unexpected or duplicate HTML manifest"
+                        }
+                        val stream = java.io.ByteArrayOutputStream()
+                        val b = ByteArray(8 * 1024)
+                        while (true) {
+                            val n = zip.read(b)
+                            if (n < 0) break
+                            check(stream.size() + n <= 200_000) { "HTML manifest too large" }
+                            stream.write(b, 0, n)
+                        }
+                        val doc = JSONObject(stream.toString("UTF-8"))
+                        check(doc.optInt("version") == 1) { "Unsupported HTML manifest" }
+                        proposedHtml = doc.getJSONArray("files")
+                        check(proposedHtml!!.length() <= maxFiles)
                     } else if (name == "progress.json") {
                         check(proposed != null && progressEnvelope == null) { "Duplicate progress entry" }
                         val bytes = java.io.ByteArrayOutputStream()
@@ -267,9 +284,16 @@ class PdfVault(context: Context) {
                         progressEnvelope = value
                     } else {
                         check(proposed != null) { "Manifest must be first" }
-                        check(Regex("^pdf/[0-9a-f]{64}\\.pdf$").matches(name)) { "Invalid entry name" }
-                        check(discovered.add(name)) { "Duplicate PDF entry" }
-                        val dest = File(staging, name.substringAfter('/'))
+                        val isHtmlSource = name.startsWith("html/")
+                        if (isHtmlSource) check(proposedHtml != null && htmlVault != null) {
+                            "HTML manifest must precede HTML entries"
+                        }
+                        val validName = if (isHtmlSource)
+                            Regex("^html/[0-9a-f]{64}\\.html$").matches(name)
+                        else Regex("^pdf/[0-9a-f]{64}\\.pdf$").matches(name)
+                        check(validName) { "Invalid archive entry name" }
+                        check(discovered.add(name)) { "Duplicate source entry" }
+                        val dest = File(staging, (if (isHtmlSource) "h_" else "") + name.substringAfter('/'))
                         FileOutputStream(dest).use { o ->
                             val b = ByteArray(128 * 1024)
                             var single = 0L
@@ -278,7 +302,8 @@ class PdfVault(context: Context) {
                                 if (n == -1) break
                                 single += n
                                 total += n
-                                check(single <= maxPdf && total <= maxArchive) { "Archive too large" }
+                                check(single <= (if (isHtmlSource) 512L * 1024 * 1024 else maxPdf) &&
+                                    total <= maxArchive) { "Archive too large" }
                                 o.write(b, 0, n)
                             }
                             o.fd.sync()
