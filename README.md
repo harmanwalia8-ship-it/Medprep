@@ -1,4 +1,4 @@
-# Medprep — Android source (Phases 1–2 preview)
+# Medprep — Android source (Phase 5 development beta)
 
 This is the beginning of the Android source project reconstructed from the user's Medprep **v1.8.1** APK. Only **`harmanwalia8-ship-it/Medprep`** is the target repository. `Medpreptests` is not part of this project.
 
@@ -24,8 +24,17 @@ Release upgrades must use the **original signing keystore**, its alias and passw
 - Imported PDF analysis must be regression-tested across real Marrow, Prepladder, HTML QBank, answer-key and GT files, especially after any UI or parser refactor.
 - GitHub Actions has successfully compiled the independent development APK. Download it from the latest successful run under **Actions → Android debug build → Artifacts**. It installs as `app.qbankpractice.dev`, alongside the original app, and will not see the original app data.
 
+## Phase 5 source additions
+
+- Local native HTML-source vault: when QBank HTML is imported, original HTML bytes are retained and SHA-256-verified in private app storage, then synced as a separate Google Drive appData object.
+- Cross-device cloud library catalog: carries original subject assignments, including Marrow screenshot-PDF chapter grouping, so a tablet can re-import without reclassifying each chapter.
+- First-run **Restore my library from Google Drive** entry from an empty installation.
+- Optional stable debug/release signing via environmental credentials and GitHub Actions secrets; no keystore is committed.
+- Scanner, synthetic PDF, HTML source bridge, and offline progress-merge CI checks. **Real phone/tablet cloud syncing has not been tested end-to-end.**
+
 ## Next phases
 
 - Phase 2 follow-up: device testing, PDF storage consolidation, auto Drive sync, encryption, independent local/cloud deletion and error resilience.
 - Phase 3: visually redesigned home, subject/library, exam and review screens; interactive empty states, accessible contrast and adaptive tablet layouts.
 - Phase 4: parsing regression tests, analytics, search, filters, review/schedule features, QA, signed releases.
+**Google Drive OAuth setup and signing are still required** before source-level cross-device synchronization can be verified on real phones or tablets. Drive appData originals are not end-to-end encrypted. See [`docs/GOOGLE_DRIVE_BETA.md`](docs/GOOGLE_DRIVE_BETA.md).
