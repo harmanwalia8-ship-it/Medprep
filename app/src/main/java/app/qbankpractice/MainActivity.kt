@@ -30,6 +30,7 @@ import java.security.MessageDigest
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var vault: PdfVault
+    private lateinit var htmlVault: HtmlVault
     private var pickedFiles: ValueCallback<Array<Uri>>? = null
     private var pendingBackup: String? = null
     private var pendingVaultProgress: String? = null
@@ -41,6 +42,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         vault = PdfVault(this)
+        htmlVault = HtmlVault(this)
         web = WebView(this)
         web.setBackgroundColor(Color.rgb(236,240,243))
         web.settings.apply {
@@ -54,6 +56,7 @@ class MainActivity : Activity() {
         // Keep original origin: changing it breaks access to version 1.8.1 IndexedDB.
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/vault/", WebViewAssetLoader.PathHandler { path -> vault.serve(path) })
+            .addPathHandler("/htmlvault/", WebViewAssetLoader.PathHandler { path -> htmlVault.serve(path) })
             .addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this)).build()
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
@@ -138,7 +141,7 @@ class MainActivity : Activity() {
             callback("cloud", false, "Google Drive access was not granted")
             return
         }
-        background("cloud") { DriveCloud(vault).sync(token, request.first, request.second) }
+        background("cloud") { DriveCloud(vault, htmlVault).sync(token, request.first, request.second) }
     }
 
     @Deprecated("Android file and document picker compatibility")
@@ -215,6 +218,14 @@ class MainActivity : Activity() {
     }
 
     inner class Bridge {
+        @JavascriptInterface fun htmlHas(fp: String, size: Long): Boolean = htmlVault.has(fp,size)
+        @JavascriptInterface fun htmlBegin(fp: String, name: String, size: Long): Boolean = htmlVault.begin(fp,name,size)
+        @JavascriptInterface fun htmlChunk(fp: String, base64: String): Boolean = htmlVault.append(fp,base64)
+        @JavascriptInterface fun htmlFinish(fp: String): Boolean = htmlVault.finish(fp)
+        @JavascriptInterface fun htmlAbort(fp: String) = htmlVault.abort(fp)
+        @JavascriptInterface fun htmlList(): String = htmlVault.list()
+        @JavascriptInterface fun htmlUrl(fp: String): String = htmlVault.url(fp)
+        @JavascriptInterface fun htmlDelete(fp: String): Boolean = htmlVault.remove(fp)
         @JavascriptInterface fun cloudSync(device: String, snapshot: String) = runOnUiThread { startCloud(device, snapshot) }
         @JavascriptInterface fun vaultHas(fp: String, bytes: Long): Boolean = vault.has(fp, bytes)
         @JavascriptInterface fun vaultBegin(fp: String, name: String, bytes: Long): Boolean = vault.begin(fp, name, bytes)
