@@ -7019,7 +7019,7 @@ if (typeof module !== "undefined") module.exports = TParse;
       var done = false, tm = null;
       function finish(r) { if (done) return; done = true; clearTimeout(tm); if (nativeWait[kind] === finish) delete nativeWait[kind]; res(r); }
       nativeWait[kind] = finish;
-      if (kind === "read" || kind === "write" || kind === "vaultbackup" || kind === "vaultrestore" || kind === "cloud") tm = setTimeout(function () { finish({ ok: false, data: "timeout" }); }, (kind.indexOf("vault") === 0 ? 720000 : 90000));
+      if (kind === "read" || kind === "write" || kind === "vaultbackup" || kind === "vaultrestore" || kind === "cloud") tm = setTimeout(function () { finish({ ok: false, data: "timeout" }); }, (kind === "cloud" ? 1200000 : kind.indexOf("vault") === 0 ? 720000 : 90000));
       try { fn(); } catch (e) { finish({ ok: false, data: String(e && e.message || e) }); }
     });
   }
@@ -7038,6 +7038,7 @@ if (typeof module !== "undefined") module.exports = TParse;
   /* one sync: this device's progress and the file's, merged, kept here and written back */
   var syncing = null, syncAgain = false, syncDue = null, syncIv = null;
   function syncSoon(ms) {
+    if (cloudAuto && typeof cloudSchedule === "function") cloudSchedule(Math.max(12000, ms || 30000));
     if (!syncOn()) return;
     clearTimeout(syncDue);
     syncDue = setTimeout(function () { syncNow(); }, ms == null ? 30000 : ms);
@@ -7561,6 +7562,7 @@ if (typeof module !== "undefined") module.exports = TParse;
   }
   function scheduleVaultMirror() {
     clearTimeout(vaultQueue);
+    if (cloudAuto && typeof cloudSchedule === "function") cloudSchedule(90000);
     vaultQueue = setTimeout(function () { mirrorVault().catch(function (e) { console.error(e); paintVault("Couldn't finish PDF vault: " + e.message, true); }); }, 1800);
   }
   async function backupVault() {
