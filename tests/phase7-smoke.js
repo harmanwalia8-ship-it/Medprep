@@ -59,6 +59,13 @@ assert.equal(a['c-1'].items['PL-MED-1-1'].on,false,'Removal survives offline con
 assert.equal(a['c-1'].items['PL-MED-1-3'].on,true,'Other-device new question survives');
 const deleted=core.mergeCollections(a,{'c-1':{name:'Rapid review',t:300,gone:300,items:{}}});
 assert.equal(deleted['c-1'].gone,300,'Collection deletion remains a tombstone');
+const renamed=core.mergeCollections(
+ {'c-2':{name:'Renamed on phone',nameT:250,t:250,gone:0,items:{'PL-MED-3-1':{t:250,on:true}}}},
+ {'c-2':{name:'Old title',nameT:100,t:300,gone:0,items:{'PL-MED-3-2':{t:300,on:true}}}}
+);
+assert.equal(renamed['c-2'].name,'Renamed on phone','Membership updates must not overwrite concurrent renames');
+assert.equal(Object.keys(renamed['c-2'].items).length,2,'Both devices preserve collection membership');
+
 // Execute original document schema and merge function with actual Phase 7 helper.
 const start=html.indexOf('function emptyDoc()');
 const stop=html.indexOf('function syncState()',start);
