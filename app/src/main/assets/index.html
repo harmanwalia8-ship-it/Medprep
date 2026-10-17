@@ -931,6 +931,11 @@ b,strong{font-weight:700}
           <input type="checkbox" id="cloudAuto"><span class="sw" aria-hidden="true"></span><span>Automatic sync</span>
         </label>
       </div>
+      <div class="vault-actions" style="margin-top:12px;align-items:center;gap:12px">
+        <button type="button" class="btn" id="cloudRestoreLocal">Restore files removed from this device</button>
+        <span class="note" id="cloudRemovedCount">0 removed file(s) on this device</span>
+      </div>
+      <p class="note">Removing a subject or test deletes its local copy only. A backed-up Drive copy stays available and will not reappear here unless you restore it. This does not delete data everywhere.</p>
       <p class="note vault-note">Cloud beta: PDFs are stored in your account's hidden Google Drive app-data folder and <strong>are not end-to-end encrypted</strong>. Study progress uses optional passphrase encryption from Sync and backup. Google Drive access requires Play services and a correctly configured Google OAuth project for the installed APK. Don't use this for confidential documents.</p>
     </section>
     <section class="setcard synccard" id="syncCard" aria-labelledby="setSyncH">
@@ -4165,7 +4170,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     saveStore();
     if (!LIB.length && !TESTS.length) { show("v-open"); setOpenStatus((s ? s.subject : "The subject") + " was removed."); return; }
     showLibrary();
-    setStatus((s ? s.subject : "The subject") + " was removed. Its saved progress stays in case you add it again.");
+    setStatus((s ? s.subject : "The subject") + " was removed from this device. Its Drive backup stays intact, if one exists.");
     runBackground();
   }
 
@@ -5581,6 +5586,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     $("negNote").textContent = negOn() ? "+4 for a right answer, −1 for a wrong one, 0 when left blank, as in NEET PG." : "+4 for a right answer, nothing taken off for a wrong one.";
     applyTextSize();
     renderSyncCard();
+    var el=$("cloudRemovedCount");if(el)el.textContent=cloudHidden().length+" removed file(s) on this device";
     vaultRefresh();
   }
 
@@ -5806,7 +5812,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     g.done = g.done.filter(function (a) { return a.fp !== fp; });
     saveStore();
     openTests();
-    setTestsStatus(t.title + " was removed.");
+    setTestsStatus(t.title + " was removed from this device; its Drive backup remains, if one exists.");
   }
   function setTestKind(kind) {
     var t = testOf(ptCur); if (!t || (kind !== "gt" && kind !== "subj")) return;
@@ -7899,6 +7905,13 @@ if (typeof module !== "undefined") module.exports = TParse;
       if (cloudAuto) cloudSchedule(15 * 60 * 1000);
     }
   }
+  if ($("cloudRestoreLocal")) $("cloudRestoreLocal").addEventListener("click",function(){
+    var count=cloudHidden().length;
+    if(!count){cloudStatus("There are no locally removed cloud files to restore.");return;}
+    cloudSetHidden([]);
+    cloudStatus("Local removals cleared; authorizing Google Drive to restore "+count+" file(s)…");
+    cloudRun(true);
+  });
   if ($("cloudConnect")) $("cloudConnect").addEventListener("click", function(){cloudRun(true);});
   if ($("cloudAuto")) {
     $("cloudAuto").checked = cloudAuto;
