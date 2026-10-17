@@ -10,6 +10,9 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.security.MessageDigest
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.nio.file.AtomicMoveNotSupportedException
 
 /**
  * Stores the source HTML of a successfully imported QBank. Parsed questions remain in IndexedDB;
@@ -77,8 +80,27 @@ class HtmlVault(context: Context) {
             "questions" in header || "qbank" in header
     } catch (_: Exception) { false }
 
-    @Synchronized fun has(fp: String, size: Long): Boolean =
-        safeFp(fp) && size > 0 && dest(fp).let { it.isFile && it.length() == size }
+    @Synchronized fun has(fp: String, size: Long): Boolean {
+        if (!safeFp(fp) || size <= 0) return false
+        val file = dest(fp)
+        if (!file.isFile || file.length() != size || !looksLikeHtml(file)) return false
+        val saved = records()
+        for (i in 0 until saved.length()) {
+            val row = saved.optJSONObject(i) ?: continue
+            if (row.optString("fp") == fp && row.optLong("size") == size &&
+                Regex("^[a-f0-9]{64}$").matches(row.optString("sha256")) &&
+                hashFile(file) == row.optString("sha256")) return true
+        }
+        return false
+    }
+    private fun promote(source: File, destination: File) {
+        try {
+            Files.move(source.toPath(), destination.toPath(),
+                StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(source.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
 
     @Synchronized fun begin(fp: String, name: String, size: Long): Boolean {
         if (!safeFp(fp) || size !in 1..maxFile || transfer != null) return false
@@ -108,8 +130,7 @@ class HtmlVault(context: Context) {
             check(t.written == t.expected && looksLikeHtml(t.partial))
             val checksum = hashFile(t.partial)
             val output = dest(fp)
-            if (output.exists()) check(output.delete())
-            check(t.partial.renameTo(output))
+            promote(t.partial, output)
             save(fp, t.name, t.expected, checksum)
             true
         } catch (_: Exception) { t.partial.delete(); false }
@@ -170,8 +191,7 @@ class HtmlVault(context: Context) {
             check(partial.length() == size && looksLikeHtml(partial) &&
                 hashFile(partial) == checksum) { "Damaged HTML QBank" }
             val output = dest(fp)
-            if (output.exists()) check(output.delete())
-            check(partial.renameTo(output))
+            promote(partial, output)
             save(fp, name, size, checksum)
             return true
         } finally { partial.delete() }
