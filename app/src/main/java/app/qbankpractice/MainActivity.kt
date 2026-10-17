@@ -28,6 +28,7 @@ class MainActivity : Activity() {
     private lateinit var vault: PdfVault
     private var pickedFiles: ValueCallback<Array<Uri>>? = null
     private var pendingBackup: String? = null
+    private var pendingVaultProgress: String? = null
     private var syncUri: Uri?
         get() = getPreferences(MODE_PRIVATE).getString("sync_uri", null)?.let(Uri::parse)
         set(value) { getPreferences(MODE_PRIVATE).edit().putString("sync_uri", value?.toString()).apply() }
@@ -115,8 +116,9 @@ class MainActivity : Activity() {
             background(kind) {
                 if (requestCode == 105) {
                     val out = contentResolver.openOutputStream(uri, "wt") ?: error("Cannot open destination")
-                    val n = vault.exportZip(out)
-                    "$n PDFs saved"
+                    val snapshot = pendingVaultProgress.also { pendingVaultProgress = null }
+                    val n = vault.exportZip(out, snapshot)
+                    "$n PDFs and study progress saved"
                 } else {
                     val input = contentResolver.openInputStream(uri) ?: error("Cannot read archive")
                     val n = input.use { vault.importZip(it) }
@@ -160,11 +162,13 @@ class MainActivity : Activity() {
         @JavascriptInterface fun vaultList(): String = vault.list()
         @JavascriptInterface fun vaultUrl(fp: String): String = this@MainActivity.vaultUrl(fp)
         @JavascriptInterface fun vaultDelete(fp: String): Boolean = vault.remove(fp)
-        @JavascriptInterface fun vaultBackup() = runOnUiThread {
+        @JavascriptInterface fun vaultTakeProgress(): String = vault.takeRestoredProgress()
+        @JavascriptInterface fun vaultBackup(snapshot: String) = runOnUiThread {
+            pendingVaultProgress = snapshot
             val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "application/zip"
-                putExtra(Intent.EXTRA_TITLE, "Medprep-PDF-Vault.zip")
+                putExtra(Intent.EXTRA_TITLE, "Medprep-Library-Backup.zip")
             }
             try { startActivityForResult(intent, 105) }
             catch (e: Exception) { callback("vaultbackup", false, e.message ?: "No file provider") }
