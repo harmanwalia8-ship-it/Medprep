@@ -5,6 +5,21 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+// Build reproducible APKs once optional credentials are supplied by Android Studio
+// environment variables or GitHub Actions secrets. Never commit keystores/passwords.
+val mpReleaseStore = System.getenv("MEDPREP_RELEASE_KEYSTORE")
+val mpReleasePassword = System.getenv("MEDPREP_RELEASE_STORE_PASSWORD")
+val mpReleaseAlias = System.getenv("MEDPREP_RELEASE_KEY_ALIAS")
+val mpReleaseKeyPassword = System.getenv("MEDPREP_RELEASE_KEY_PASSWORD")
+val mpReleaseConfigured = listOf(mpReleaseStore, mpReleasePassword, mpReleaseAlias, mpReleaseKeyPassword)
+    .all { !it.isNullOrBlank() }
+val mpDebugStore = System.getenv("MEDPREP_DEBUG_KEYSTORE")
+val mpDebugPassword = System.getenv("MEDPREP_DEBUG_STORE_PASSWORD")
+val mpDebugAlias = System.getenv("MEDPREP_DEBUG_KEY_ALIAS")
+val mpDebugKeyPassword = System.getenv("MEDPREP_DEBUG_KEY_PASSWORD")
+val mpDebugConfigured = listOf(mpDebugStore, mpDebugPassword, mpDebugAlias, mpDebugKeyPassword)
+    .all { !it.isNullOrBlank() }
+
 android {
     namespace = "app.qbankpractice"
     compileSdk = 35
@@ -15,13 +30,33 @@ android {
         versionCode = 10802
         versionName = "1.8.2-dev"
     }
+    signingConfigs {
+        if (mpReleaseConfigured) {
+            create("medprepRelease") {
+                storeFile = file(mpReleaseStore!!)
+                storePassword = mpReleasePassword!!
+                keyAlias = mpReleaseAlias!!
+                keyPassword = mpReleaseKeyPassword!!
+            }
+        }
+        if (mpDebugConfigured) {
+            create("medprepDev") {
+                storeFile = file(mpDebugStore!!)
+                storePassword = mpDebugPassword!!
+                keyAlias = mpDebugAlias!!
+                keyPassword = mpDebugKeyPassword!!
+            }
+        }
+    }
     buildTypes {
         debug {
             // Side-by-side install: debug builds never overwrite the user’s existing Medprep data.
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-debug"
+            if (mpDebugConfigured) signingConfig = signingConfigs.getByName("medprepDev")
         }
         release {
+            if (mpReleaseConfigured) signingConfig = signingConfigs.getByName("medprepRelease")
             isMinifyEnabled = false
             isShrinkResources = false
         }
