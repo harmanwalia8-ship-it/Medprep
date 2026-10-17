@@ -22,8 +22,8 @@ Google documentation:
 
 ## How this beta sync works
 
-- Imported PDFs are mirrored in Android app-private storage, identified by SHA-256. Drive appData contains a separate `mp_pdf_<sha256>.pdf` object per content hash, with original filename and parser fingerprint metadata.
-- On sync, missing PDFs are downloaded and verified (header, size, SHA-256), then re-imported by the original scanner.
+- Imported PDFs and original HTML QBanks are mirrored in Android app-private storage, identified by SHA-256. Drive appData stores `mp_pdf_<sha256>.pdf` and `mp_html_<sha256>.html` objects per content hash, with original filename and parser fingerprint metadata.
+- On sync, missing PDFs and HTML source files are downloaded and verified (type, size, SHA-256), then re-imported by the original QBank scanners.
 - Each device writes `mp_progress_<device-id>.json` in Drive appData. Neither device overwrites the other device's file. Progress records and bookmarks merge using the existing `mergeDocs` machinery after downloads and re-imports.
 - After merging, this device updates **its own** progress snapshot. Sync is manual unless the user enables automatic sync. Repeat on the other device to converge.
 - The app may create extra data objects when the same PDF is imported twice under different names; future cleanup/dedup work remains.
@@ -31,8 +31,8 @@ Google documentation:
 
 ## Known limitations
 
-- **PDFs are not end-to-end encrypted in this preview.** They are stored in a private Google Drive app-data area. Progress envelopes support optional user passphrase encryption, using existing Medprep settings. Keep this beta limited to non-confidential study documents.
-- **HTML QBank source files are not yet uploaded.** The original HTML QBank import still works locally, but full HTML source parity remains a follow-up. This beta focuses on PDFs.
+- **PDFs and HTML QBank sources are not end-to-end encrypted in this preview.** They are stored in a private Google Drive app-data area. Progress envelopes support optional user passphrase encryption, using existing Medprep settings. Keep this beta limited to non-confidential study documents.
+- **HTML QBank source mirroring added in Phase 5.** Fresh HTML imports are preserved by the native HTML vault and uploaded to `mp_html_<sha256>.html` in Drive. Remote originals are hash-verified and parsed again by the original QImport parser. Old imports can be reselected to repair missing HTML source backups. This still needs real two-device QA.
 - Automatic sync uses scheduled attempts while the app is active; Android may suspend the WebView when backgrounded. Robust WorkManager scheduling, network constraints, resumable recovery and retries remain follow-ups.
 - A newly restored Marrow screenshot PDF may need manual chapter assignment and optical recognition verification. Screenshot-only PDFs must be tested on both devices before asserting parity.
 - The backend uses resumable Drive uploads but currently retries failures by restarting a file; true chunk-resume and large-file recovery are not yet done.
@@ -43,8 +43,8 @@ Google documentation:
 ## Two-device acceptance test
 
 1. On phone, import a Prepladder PDF containing multiple lessons; confirm exact option and answer counts.
-2. Connect Google Drive; verify each PDF appears once in the app-data folder without uploading personal files elsewhere.
-3. On tablet, select the same Google account. Sync; verify original PDFs, question counts, subjects and lessons match the phone.
+2. Connect Google Drive; verify PDF and HTML sources appear once in the app-data folder without uploading personal files elsewhere. The app-data folder is hidden in the regular Drive UI.
+3. On tablet, select the same Google account. Sync; verify original PDFs and HTML QBanks, question counts, subjects and lessons match the phone.
 4. Bookmark, answer, and complete a test on phone; sync. Sync tablet; verify history and results.
 5. Go offline on both devices, answer distinct questions, then reconnect. Sync phone/tablet/phone; verify both answer records survive and no bookmarks vanish.
 6. Repeat with a real Marrow screenshot PDF, Prepladder PDF, GT + answer key; verify OCR/cropping behavior and metadata.
