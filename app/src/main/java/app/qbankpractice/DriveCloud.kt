@@ -114,9 +114,11 @@ class DriveCloud(private val vault: PdfVault) {
     private fun replaceProgress(token: String, id: String, text: String) {
         require(Regex("^[A-Za-z0-9_-]+$").matches(id))
         val bytes = text.toByteArray(StandardCharsets.UTF_8)
-        val c = connect(root + "/upload/drive/v3/files/" + id + "?uploadType=media", token, "PATCH")
+        val c = connect(root + "/upload/drive/v3/files/" + id + "?uploadType=media", token, "POST")
         try {
             c.doOutput = true
+            // Android HttpURLConnection rejects PATCH; Google APIs support method override.
+            c.setRequestProperty("X-HTTP-Method-Override", "PATCH")
             c.setRequestProperty("Content-Type", "application/json")
             c.setFixedLengthStreamingMode(bytes.size)
             c.outputStream.use { it.write(bytes) }
@@ -193,7 +195,6 @@ class DriveCloud(private val vault: PdfVault) {
             // No guessed IDs or metadata: cloud files created by this app carry source fingerprint.
             if (fp.isBlank() || fp.length > 120 || name.isBlank() ||
                 r.props.optString("sha256") != sha) continue
-            val expectedSize = r.props.optLong("bytes", -1)
             // Size is not stored as Drive appProperties; obtain expected size from metadata.
             val info = jsonGet(root + "/drive/v3/files/" + Uri.encode(r.id) + "?fields=size", token)
             val size = info.optLong("size", -1L)
