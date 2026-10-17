@@ -3825,6 +3825,8 @@ if (typeof module !== "undefined") module.exports = TParse;
     sortLib();
     await saveLib();
     rec(fp);
+    try { await mirrorHtmlSource(fp, f); }
+    catch (e) { console.warn("Medprep: HTML source backup unavailable", e); cloudStatus("HTML QBank imported locally, but source backup failed. Check storage and reimport if needed.", true); }
     return { added: subject, fp: fp };
   }
   /* ---------- Marrow screenshot PDFs ---------- */
@@ -7493,6 +7495,29 @@ if (typeof module !== "undefined") module.exports = TParse;
     }, { passive: true });
   })();
 
+  /* Original HTML source vault: preserve QBank imports for both Android devices. */
+  function htmlVaultAvailable(){return !!(NATIVE && NATIVE.htmlList && NATIVE.htmlBegin);}
+  function htmlVaultRecords(){
+    if (!htmlVaultAvailable()) return [];
+    try {return JSON.parse(NATIVE.htmlList()).files || [];}catch(e){console.error(e);return [];}
+  }
+  async function mirrorHtmlSource(fp, file){
+    if(!htmlVaultAvailable()) return false;
+    if(NATIVE.htmlHas(fp,file.size)) return true;
+    if(!NATIVE.htmlBegin(fp,file.name||"QBank.html",file.size)) throw Error("Cannot begin HTML source copy");
+    try{
+      var chunkSize=48*1024;
+      for(var pos=0;pos<file.size;pos+=chunkSize){
+        var chunk=new Uint8Array(await file.slice(pos,pos+chunkSize).arrayBuffer()),binary="";
+        for(var c=0;c<chunk.length;c++) binary+=String.fromCharCode(chunk[c]);
+        if(!NATIVE.htmlChunk(fp,btoa(binary))) throw Error("Could not store HTML QBank source");
+        if(pos%(chunkSize*16)===0) await sleep(0);
+      }
+      if(!NATIVE.htmlFinish(fp)) throw Error("HTML source verification failed");
+      return true;
+    }catch(e){NATIVE.htmlAbort(fp);throw e;}
+  }
+
   /* ---------- native PDF vault: keep the original QBank scanner ---------- */
   var vaultBusy = false, vaultQueue = null;
   function vaultAvailable() { return !!(NATIVE && NATIVE.vaultList && NATIVE.vaultBegin); }
@@ -7645,6 +7670,11 @@ if (typeof module !== "undefined") module.exports = TParse;
       var listed = vaultRefresh(), expected = vaultPdfs();
       var missing = expected.filter(function(d){return !listed.some(function(x){return x.fp===d.fp && x.size===d.size;});});
       if (missing.length) throw Error(missing.length + " imported PDF(s) could not be copied to the vault. Open Check vault and retry.");
+      // A missing HTML original cannot be reconstructed from parsed questions alone.
+      var htmlLibrary = LIB.filter(function(x){return x.kind === "html";});
+      var htmlSaved = htmlVaultRecords();
+      var unavailable = htmlLibrary.filter(function(x){return !htmlSaved.some(function(h){return h.fp===x.fp && h.size===x.size;});});
+      if (unavailable.length) throw Error(unavailable.length + " HTML QBank source(s) need reimporting before they can sync across devices");
       cloudStatus("Connecting to Google Drive. Choose the same account on both devices…");
       var mine = await packDoc(await myDoc(), syncPass());
       var response = await nativeCall("cloud", function(){NATIVE.cloudSync(DEV, mine);});
@@ -7665,6 +7695,24 @@ if (typeof module !== "undefined") module.exports = TParse;
           else failed.push(entry.name || entry.fp);
         } catch (e) { console.error(e); failed.push(entry.name || entry.fp); }
       }
+      var htmlImports = 0, htmlFailed = [];
+      var htmlDownloads = htmlVaultRecords();
+      for (var h = 0; h < htmlDownloads.length; h++) {
+        var original = htmlDownloads[h];
+        if (subj(original.fp)) continue;
+        cloudStatus("Restoring HTML QBank " + (h+1) + " of " + htmlDownloads.length + "…");
+        try {
+          var url = NATIVE.htmlUrl(original.fp);
+          if (!url) throw Error("Invalid HTML source ID");
+          var request = await fetch(url);
+          if (!request.ok) throw Error("HTML source missing");
+          var name = /\.html?$/i.test(original.name || "") ? original.name : "QBank.html";
+          var input = new File([await request.blob()],name,{type:"text/html"});
+          await addFiles([input]);
+          if (subj(original.fp)) htmlImports++; else htmlFailed.push(name);
+        } catch(e){console.error("HTML QBank restore",e);htmlFailed.push(original.name);}
+      }
+
       cloudStatus("Merging bookmarks, practice history and test attempts…");
       var combined = await myDoc(), peers = summary.snapshots || [], errors = [];
       for (var j = 0; j < peers.length; j++) {
@@ -7687,6 +7735,8 @@ if (typeof module !== "undefined") module.exports = TParse;
       cloudStatus("Synced " + date.toLocaleString() + " · " + summary.uploaded + " PDF(s) uploaded · " +
         summary.downloaded + " downloaded · " + imported + " reimported" +
         (failed.length ? " · Couldn't scan: " + listJoin(failed) : "") +
+        " · HTML " + (summary.htmlUploaded||0) + " uploaded / " + (summary.htmlDownloaded||0) + " downloaded / " + htmlImports + " imported" +
+        (htmlFailed.length ? " · HTML scan failed: " + listJoin(htmlFailed) : "") +
         " · " + peers.length + " other device snapshot(s) merged", !!failed.length);
       if (LIB.length || TESTS.length) showLibrary();
     } catch (error) {
