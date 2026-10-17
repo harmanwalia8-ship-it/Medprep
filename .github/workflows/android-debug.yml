@@ -26,7 +26,21 @@ jobs:
         run: node tests/scanner-smoke.js
       - name: Verify two-device offline progress merge
         run: node tests/cross-device-smoke.js
+      # Optional GitHub Actions secrets enable the SAME dev signing certificate across
+      # releases, necessary for Android APK upgrades and Google OAuth SHA-1 registration.
+      - name: Restore optional stable debug keystore
+        env:
+          MEDPREP_KEYSTORE_BASE64: ${{ secrets.MEDPREP_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$MEDPREP_KEYSTORE_BASE64" ]; then
+            printf '%s' "$MEDPREP_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/medprep-debug.jks"
+            echo "MEDPREP_DEBUG_KEYSTORE=$RUNNER_TEMP/medprep-debug.jks" >> "$GITHUB_ENV"
+          fi
       - name: Build independent debug APK
+        env:
+          MEDPREP_DEBUG_STORE_PASSWORD: ${{ secrets.MEDPREP_DEBUG_STORE_PASSWORD }}
+          MEDPREP_DEBUG_KEY_ALIAS: ${{ secrets.MEDPREP_DEBUG_KEY_ALIAS }}
+          MEDPREP_DEBUG_KEY_PASSWORD: ${{ secrets.MEDPREP_DEBUG_KEY_PASSWORD }}
         run: gradle --no-daemon :app:assembleDebug
       - name: Scan synthetic QBank PDF using bundled PDF.js
         run: node tests/pdf-smoke.js
