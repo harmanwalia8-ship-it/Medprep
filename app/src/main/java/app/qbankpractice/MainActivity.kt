@@ -19,6 +19,10 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
+import com.google.android.gms.common.Scopes
 import org.json.JSONObject
 import java.io.FileNotFoundException
 import java.security.MessageDigest
@@ -29,6 +33,7 @@ class MainActivity : Activity() {
     private var pickedFiles: ValueCallback<Array<Uri>>? = null
     private var pendingBackup: String? = null
     private var pendingVaultProgress: String? = null
+    private var pendingCloud: Pair<String, String>? = null
     private var syncUri: Uri?
         get() = getPreferences(MODE_PRIVATE).getString("sync_uri", null)?.let(Uri::parse)
         set(value) { getPreferences(MODE_PRIVATE).edit().putString("sync_uri", value?.toString()).apply() }
@@ -96,9 +101,65 @@ class MainActivity : Activity() {
         catch (e: Exception) { callback(when(requestCode) { 103 -> "save"; 104 -> "open"; else -> "choose" }, false, e.message ?: "provider unavailable") }
     }
 
+    /** User-initiated Drive authorization: Google Play services owns account selection. */
+    private fun startCloud(device: String, snapshot: String) {
+        if (pendingCloud != null) { callback("cloud", false, "A sync is already in progress"); return }
+        pendingCloud = device to snapshot
+        try {
+            val request = AuthorizationRequest.builder()
+                .setRequestedScopes(listOf(Scope(Scopes.DRIVE_APPFOLDER)))
+                .build()
+            Identity.getAuthorizationClient(this).authorize(request)
+                .addOnSuccessListener { result ->
+                    try {
+                        if (result.hasResolution()) {
+                            val intent = result.pendingIntent ?: error("Google authorization unavailable")
+                            startIntentSenderForResult(intent.intentSender, 201, null, 0, 0, 0)
+                        } else finishCloudAuthorization(result.accessToken)
+                    } catch (e: Exception) {
+                        pendingCloud = null
+                        callback("cloud", false, e.message ?: "Google Drive authorization failed")
+                    }
+                }
+                .addOnFailureListener { error ->
+                    pendingCloud = null
+                    callback("cloud", false, error.message ?: "Google Drive authorization unavailable")
+                }
+        } catch (e: Exception) {
+            pendingCloud = null
+            callback("cloud", false, e.message ?: "Google Play services unavailable")
+        }
+    }
+
+    private fun finishCloudAuthorization(token: String?) {
+        val request = pendingCloud
+        pendingCloud = null
+        if (request == null || token.isNullOrEmpty()) {
+            callback("cloud", false, "Google Drive access was not granted")
+            return
+        }
+        background("cloud") { DriveCloud(vault).sync(token, request.first, request.second) }
+    }
+
     @Deprecated("Android file and document picker compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, result: Intent?) {
         super.onActivityResult(requestCode, resultCode, result)
+        if (requestCode == 201) {
+            if (resultCode != RESULT_OK || result == null) {
+                pendingCloud = null
+                callback("cloud", false, "Google Drive authorization cancelled")
+            } else {
+                try {
+                    val auth = Identity.getAuthorizationClient(this)
+                        .getAuthorizationResultFromIntent(result)
+                    finishCloudAuthorization(auth.accessToken)
+                } catch (e: Exception) {
+                    pendingCloud = null
+                    callback("cloud", false, e.message ?: "Google Drive authorization failed")
+                }
+            }
+            return
+        }
         if (requestCode == 100) {
             val uris = mutableListOf<Uri>()
             if (resultCode == RESULT_OK) {
@@ -154,6 +215,7 @@ class MainActivity : Activity() {
     }
 
     inner class Bridge {
+        @JavascriptInterface fun cloudSync(device: String, snapshot: String) = runOnUiThread { startCloud(device, snapshot) }
         @JavascriptInterface fun vaultHas(fp: String, bytes: Long): Boolean = vault.has(fp, bytes)
         @JavascriptInterface fun vaultBegin(fp: String, name: String, bytes: Long): Boolean = vault.begin(fp, name, bytes)
         @JavascriptInterface fun vaultChunk(fp: String, b64: String): Boolean = vault.append(fp, b64)
