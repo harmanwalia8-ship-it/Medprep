@@ -10,6 +10,9 @@ import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.nio.file.AtomicMoveNotSupportedException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -55,8 +58,33 @@ class PdfVault(context: Context) {
             .put("size", size).put("sha256", checksum))
         store(next)
     }
-    @Synchronized fun has(fp: String, size: Long) =
-        safeFp(fp) && size > 0 && target(fp).let { it.isFile && it.length() == size }
+    /**
+     * Check the recorded digest, not merely the length: a same-size corrupted PDF
+     * must never be reported as safely mirrored.
+     */
+    @Synchronized fun has(fp: String, size: Long): Boolean {
+        if (!safeFp(fp) || size <= 0) return false
+        val file = target(fp)
+        if (!file.isFile || file.length() != size || !isPdf(file)) return false
+        val items = rows()
+        for (i in 0 until items.length()) {
+            val row = items.optJSONObject(i) ?: continue
+            val sha = row.optString("sha256")
+            if (row.optString("fp") == fp && row.optLong("size") == size &&
+                Regex("^[0-9a-f]{64}$").matches(sha) && fileHash(file) == sha) return true
+        }
+        return false
+    }
+
+    /** Replace a completely verified staged file atomically, if supported. */
+    private fun promote(source: File, destination: File) {
+        try {
+            Files.move(source.toPath(), destination.toPath(),
+                StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(source.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
     @Synchronized fun begin(fp: String, name: String, size: Long): Boolean {
         if (!safeFp(fp) || size <= 0 || size > maxPdf || transfer != null) return false
         if (has(fp, size)) return true
@@ -87,7 +115,7 @@ class PdfVault(context: Context) {
             check(isPdf(t.temp)) { "Not a PDF" }
             val checksum = fileHash(t.temp)
             val dest = target(fp)
-            check(t.temp.renameTo(dest)) { "Failed to move PDF into vault" }
+            promote(t.temp, dest)
             putRecord(fp, t.name, t.size, checksum)
             true
         } catch (_: Exception) { t.temp.delete(); false }
@@ -252,12 +280,12 @@ class PdfVault(context: Context) {
                 val fp = r.getString("fp")
                 val src = File(staging, "${hashText(fp)}.pdf")
                 val dest = target(fp)
-                if (dest.exists() && dest.length() == src.length()) {
+                if (dest.isFile && dest.length() == src.length() && isPdf(dest) &&
+                    fileHash(dest) == r.getString("sha256")) {
                     putRecord(fp, r.optString("name", "Restored.pdf"), dest.length(), r.getString("sha256"))
                     continue
                 }
-                if (dest.exists()) check(dest.delete())
-                check(src.renameTo(dest)) { "Couldn't restore PDF: $fp" }
+                promote(src, dest)
                 putRecord(fp, r.optString("name", "Restored.pdf"), dest.length(), r.getString("sha256"))
             }
             if (progressEnvelope != null) {
@@ -308,8 +336,7 @@ class PdfVault(context: Context) {
                 "Damaged cloud PDF: " + safeName(name)
             }
             val dest = target(fp)
-            if (dest.exists()) check(dest.delete()) { "Cannot replace PDF" }
-            check(tmp.renameTo(dest)) { "Cannot save downloaded PDF" }
+            promote(tmp, dest)
             putRecord(fp, name, size, checksum)
             return true
         } finally { tmp.delete() }
