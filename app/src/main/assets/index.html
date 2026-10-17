@@ -3941,6 +3941,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     return { added: added ? [s.subject + " (" + added + (added === 1 ? " chapter" : " chapters") + ")"] : [], skipped: skipped, failed: failed, fp: added ? s.fp : null };
   }
   var cloudRestoreMarrowHints = {};
+  var cloudRestoreTestHints = {};
   var cloudRestoreSubjectHints = {};
   var addInto = null;   // a Marrow subject the next picked files should go to
 
@@ -7640,6 +7641,48 @@ if (typeof module !== "undefined") module.exports = TParse;
     if (!result.ok) { if (result.data !== "cancelled") paintVault("Backup failed: " + result.data, true); else vaultRefresh(); return; }
     paintVault(result.data + " · backup saved to your chosen location.");
   }
+  async function restoredPdfFile(entry) {
+    var response = await fetch(NATIVE.vaultUrl(entry.fp));
+    if (!response.ok) throw Error("Local PDF missing: " + entry.name);
+    return new File([await response.blob()], entry.name || "Restored-QBank.pdf", {type:"application/pdf"});
+  }
+  // Grand test question papers and associated answer key PDF must be imported
+  // together; a key by itself must be attached to its existing test.
+  async function restoreNativePdfLibrary(archive, report) {
+    var restored=0, failed=[], questionFiles=archive.filter(function(e){return e.fp.indexOf("key:") !== 0;});
+    for(var i=0;i<questionFiles.length;i++){
+      var entry=questionFiles[i], fp=entry.fp;
+      if(report) report("Restoring PDF " + (i+1) + " of " + questionFiles.length + " · " + (entry.name||"QBank"));
+      try {
+        if(isTfp(fp)){
+          var prior=testOf(fp), key=archive.filter(function(e){return e.fp==="key:"+fp;})[0];
+          if(prior && (!key || prior.keySize===key.size)) continue;
+          var input=[];
+          if(!prior) input.push(await restoredPdfFile(entry));
+          if(key) input.push(await restoredPdfFile(key));
+          if(input.length) await addTestFiles(input, null, prior ? fp : null, true);
+          if(testOf(fp)){
+            restored++;
+            var hint=cloudRestoreTestHints[fp];
+            if(hint){
+              var t=testOf(fp);
+              if(["gt","subj"].indexOf(hint.kind)>=0) t.kind=hint.kind;
+              if(SRCS.indexOf(hint.src)>=0) t.src=hint.src;
+              if(typeof hint.subject==="string") t.subject=hint.subject.slice(0,40);
+              await saveTests();
+            }
+          } else failed.push(entry.name||fp);
+        } else {
+          if(subj(fp)||marrowFile(function(f){return f.fp===fp;}))continue;
+          await addFiles([await restoredPdfFile(entry)]);
+          if(subj(fp)||marrowFile(function(f){return f.fp===fp;})) restored++;
+          else failed.push(entry.name||fp);
+        }
+      }catch(e){console.error("PDF re-import",e);failed.push(entry.name||fp);}
+    }
+    return {restored:restored,failed:failed};
+  }
+
   async function restoreVault() {
     if (!vaultAvailable() || vaultBusy) return;
     paintVault("Choose Medprep-Library-Backup.zip from your device or Google Drive.");
@@ -7647,17 +7690,8 @@ if (typeof module !== "undefined") module.exports = TParse;
     if (!result.ok) { if (result.data !== "cancelled") paintVault("Restore failed: " + result.data, true); else vaultRefresh(); return; }
     var archive = vaultRefresh();
     paintVault("PDFs recovered. Scanning documents into the QBank…");
-    var restored = 0, failed = [];
-    for (var i = 0; i < archive.length; i++) {
-      var e = archive[i];
-      if (subj(e.fp) || marrowFile(function (f) { return f.fp === e.fp; })) continue;
-      try {
-        var response = await fetch(NATIVE.vaultUrl(e.fp));
-        if (!response.ok) throw new Error("Local PDF missing");
-        var f = new File([await response.blob()], e.name || "Restored-QBank.pdf", { type: "application/pdf" });
-        await addFiles([f]); restored++;
-      } catch (error) { console.error(error); failed.push(e.name); }
-    }
+    var scan = await restoreNativePdfLibrary(archive, function(msg){paintVault(msg);});
+    var restored = scan.restored, failed = scan.failed;
     vaultRefresh();
     var progressResult = "", progressIssue = "";
     try {
@@ -7700,7 +7734,8 @@ if (typeof module !== "undefined") module.exports = TParse;
       subjects:LIB.map(function(s){
         return {fp:s.fp,kind:s.kind||"pdf",subject:s.subject,bank:s.bank||"",
           files:(s.files||[]).map(function(f){return {fp:f.fp,n:f.n,i:f.i,title:f.title};})};
-      })
+      }),
+      tests:TESTS.map(function(t){return {fp:t.fp,src:t.src,kind:t.kind,subject:t.subject,title:t.title};})
     });
   }
 
@@ -7731,9 +7766,13 @@ if (typeof module !== "undefined") module.exports = TParse;
       // Restore original Marrow screenshot chapter grouping without prompting the tablet.
       cloudRestoreMarrowHints = {};
       cloudRestoreSubjectHints = {};
+      cloudRestoreTestHints = {};
       var remoteCatalogs = summary.catalogs || [];
       remoteCatalogs.forEach(function(c){
         if (!c || c.version !== 1 || !Array.isArray(c.subjects)) return;
+        (c.tests||[]).forEach(function(t){
+          if(t&&typeof t.fp==="string"&&t.fp.indexOf("t:")===0&&!cloudRestoreTestHints[t.fp]) cloudRestoreTestHints[t.fp]=t;
+        });
         c.subjects.forEach(function(g){
           if(g.kind !== "m") {
             if(typeof g.fp === "string" && g.fp.length <= 200 && typeof g.subject === "string" && g.subject.length <= 80)
@@ -7749,20 +7788,8 @@ if (typeof module !== "undefined") module.exports = TParse;
       });
 
       var archive = vaultRefresh();
-      var imported = 0, failed = [];
-      for (var i = 0; i < archive.length; i++) {
-        var entry = archive[i];
-        if (subj(entry.fp) || marrowFile(function(f){return f.fp===entry.fp;}) || testOf(entry.fp)) continue;
-        cloudStatus("Restoring QBank PDF " + (i+1) + " of " + archive.length + "…");
-        try {
-          var downloaded = await fetch(NATIVE.vaultUrl(entry.fp));
-          if (!downloaded.ok) throw Error("Local PDF missing");
-          var file = new File([await downloaded.blob()], entry.name || "Restored-QBank.pdf", {type:"application/pdf"});
-          await addFiles([file]);
-          if (subj(entry.fp) || marrowFile(function(f){return f.fp===entry.fp;}) || testOf(entry.fp)) imported++;
-          else failed.push(entry.name || entry.fp);
-        } catch (e) { console.error(e); failed.push(entry.name || entry.fp); }
-      }
+      var pdfScan = await restoreNativePdfLibrary(archive, function(msg){cloudStatus(msg);});
+      var imported = pdfScan.restored, failed = pdfScan.failed;
       var htmlImports = 0, htmlFailed = [];
       var htmlDownloads = htmlVaultRecords();
       for (var h = 0; h < htmlDownloads.length; h++) {
@@ -7813,6 +7840,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     } finally {
       cloudRestoreMarrowHints = {};
       cloudRestoreSubjectHints = {};
+      cloudRestoreTestHints = {};
       cloudBusy = false;
       if (button) button.disabled = false;
       if (cloudAuto) cloudSchedule(15 * 60 * 1000);
