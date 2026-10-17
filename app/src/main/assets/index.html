@@ -3835,6 +3835,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     sortLib();
     await saveLib();
     rec(fp);
+    cloudShow(fp);
     try { await mirrorHtmlSource(fp, f); }
     catch (e) { console.warn("Medprep: HTML source backup unavailable", e); cloudStatus("HTML QBank imported locally, but source backup failed. Check storage and reimport if needed.", true); }
     return { added: subject, fp: fp };
@@ -3942,6 +3943,7 @@ if (typeof module !== "undefined") module.exports = TParse;
       var number = hint && hint.group === s.fp && Number.isInteger(hint.n) ? hint.n : c.n;
       var title = hint && hint.group === s.fp && typeof hint.title === "string" && hint.title.length <= 180 ? hint.title : c.title;
       s.files.push({ fp:c.id,name:c.f.name,size:c.f.size,pages:c.pages,title:title,n:number,i:idx });
+      cloudShow(c.id);
       added++;
     }
     if (s.files.length) {
@@ -4049,6 +4051,7 @@ if (typeof module !== "undefined") module.exports = TParse;
         sortLib();
         await saveLib();
         rec(fp);
+        cloudShow(fp);
         added.push(LIB.filter(function (x) { return x.fp === fp; })[0].subject);
         addedFps.push(fp);
       } catch (e) {
@@ -5881,7 +5884,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     await IDB.set(lessonKey(t.fp, 1), data);
     if (LD[t.fp]) delete LD[t.fp];
     t.keyed = n; t.keyName = keyName || t.keyName || "";
-    if (keyFile && await IDB.set("pdfkey:" + t.fp, keyFile)) t.keySize = keyFile.size;
+    if (keyFile && await IDB.set("pdfkey:" + t.fp, keyFile)) { t.keySize = keyFile.size; cloudShow("key:"+t.fp); }
     await saveTests();
     // attempts already made are marked again with the new answers
     var g = gtStore(), byN = {};
@@ -5958,6 +5961,8 @@ if (typeof module !== "undefined") module.exports = TParse;
         t.keySize = x.key.f.size;
         t.keyName = x.key.f.name;
       }
+      cloudShow(t.fp);
+      if (t.keySize) cloudShow("key:"+t.fp);
       TESTS.push(t); testMetaFor(t);
       out.added.push(t.title + " (" + t.n + " questions" + (keyed >= t.n ? ", answer key added" : keyed ? ", " + keyed + " answers" : ", no answer key yet") + ")");
       out.fps.push(t.fp);
@@ -7822,7 +7827,7 @@ if (typeof module !== "undefined") module.exports = TParse;
       if (unavailable.length) throw Error(unavailable.length + " HTML QBank source(s) need reimporting before they can sync across devices");
       cloudStatus("Connecting to Google Drive. Choose the same account on both devices…");
       var mine = await packDoc(await myDoc(), syncPass());
-      var response = await nativeCall("cloud", function(){NATIVE.cloudSync(DEV, mine, cloudCatalog());});
+      var response = await nativeCall("cloud", function(){NATIVE.cloudSync(DEV, mine, cloudCatalog(), JSON.stringify(cloudHidden()));});
       if (!response.ok) throw Error(response.data || "Cloud sync failed");
       var summary = JSON.parse(response.data);
       // Restore original Marrow screenshot chapter grouping without prompting the tablet.
@@ -7871,7 +7876,7 @@ if (typeof module !== "undefined") module.exports = TParse;
       // Upload the newly merged progress as this device's own shard, never replacing
       // another phone/tablet's document. Subsequent devices then receive the union.
       var mergedEnvelope = await packDoc(await myDoc(), syncPass());
-      var finish = await nativeCall("cloud", function(){NATIVE.cloudSync(DEV, mergedEnvelope, cloudCatalog());});
+      var finish = await nativeCall("cloud", function(){NATIVE.cloudSync(DEV, mergedEnvelope, cloudCatalog(), JSON.stringify(cloudHidden()));});
       if (!finish.ok) throw Error("PDFs and progress restored, but final cloud upload failed: " + finish.data);
       var date = new Date();
       try {localStorage.setItem("medprep-cloud-last", String(date.getTime()));} catch(e){}
