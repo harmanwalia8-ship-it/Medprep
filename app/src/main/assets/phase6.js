@@ -69,6 +69,10 @@
     var dashboard = $("mpWorkspaceHeading"), meta = $("mpWorkspaceSub");
     if (!dashboard || !subjects) return;
     var count = +(subjects.textContent || "0").replace(/[^0-9]/g,"") || 0;
+    var hero = $("mpHero");
+    if (hero) hero.setAttribute("data-mp-empty",count ? "false" : "true");
+    var quick = $("mpQuick");
+    if (quick) quick.hidden = !count;
     var name = count ? "Continue your preparation" : "Begin with your material";
     if (dashboard.textContent !== name) dashboard.textContent = name;
     if (meta) meta.textContent = count ?
