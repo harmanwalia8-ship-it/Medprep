@@ -34,7 +34,8 @@ class MainActivity : Activity() {
     private var pickedFiles: ValueCallback<Array<Uri>>? = null
     private var pendingBackup: String? = null
     private var pendingVaultProgress: String? = null
-    private var pendingCloud: Triple<String, String, String>? = null
+    private data class CloudCall(val device: String, val snapshot: String, val catalog: String, val hidden: String)
+    private var pendingCloud: CloudCall? = null
     private var syncUri: Uri?
         get() = getPreferences(MODE_PRIVATE).getString("sync_uri", null)?.let(Uri::parse)
         set(value) { getPreferences(MODE_PRIVATE).edit().putString("sync_uri", value?.toString()).apply() }
@@ -105,9 +106,9 @@ class MainActivity : Activity() {
     }
 
     /** User-initiated Drive authorization: Google Play services owns account selection. */
-    private fun startCloud(device: String, snapshot: String, catalog: String) {
+    private fun startCloud(device: String, snapshot: String, catalog: String, hidden: String) {
         if (pendingCloud != null) { callback("cloud", false, "A sync is already in progress"); return }
-        pendingCloud = Triple(device, snapshot, catalog)
+        pendingCloud = CloudCall(device, snapshot, catalog, hidden)
         try {
             val request = AuthorizationRequest.builder()
                 .setRequestedScopes(listOf(Scope(Scopes.DRIVE_APPFOLDER)))
@@ -141,7 +142,7 @@ class MainActivity : Activity() {
             callback("cloud", false, "Google Drive access was not granted")
             return
         }
-        background("cloud") { DriveCloud(vault, htmlVault).sync(token, request.first, request.second, request.third) }
+        background("cloud") { DriveCloud(vault, htmlVault).sync(token, request.device, request.snapshot, request.catalog, request.hidden) }
     }
 
     @Deprecated("Android file and document picker compatibility")
@@ -226,7 +227,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun htmlList(): String = htmlVault.list()
         @JavascriptInterface fun htmlUrl(fp: String): String = htmlVault.url(fp)
         @JavascriptInterface fun htmlDelete(fp: String): Boolean = htmlVault.remove(fp)
-        @JavascriptInterface fun cloudSync(device: String, snapshot: String, catalog: String) = runOnUiThread { startCloud(device, snapshot, catalog) }
+        @JavascriptInterface fun cloudSync(device: String, snapshot: String, catalog: String, hidden: String) = runOnUiThread { startCloud(device, snapshot, catalog, hidden) }
         @JavascriptInterface fun vaultHas(fp: String, bytes: Long): Boolean = vault.has(fp, bytes)
         @JavascriptInterface fun vaultBegin(fp: String, name: String, bytes: Long): Boolean = vault.begin(fp, name, bytes)
         @JavascriptInterface fun vaultChunk(fp: String, b64: String): Boolean = vault.append(fp, b64)
