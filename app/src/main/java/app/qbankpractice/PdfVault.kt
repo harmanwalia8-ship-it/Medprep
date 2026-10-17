@@ -73,7 +73,13 @@ class PdfVault(context: Context) {
         }
     }
     private fun putRecord(fp: String, name: String, size: Long, checksum: String) {
-        val previous = rows()
+        // First source is promoted before the initial index exists.
+        // Only this exact single-file bootstrap can use a new empty manifest.
+        val originalFiles = root.listFiles()?.count { it.name.endsWith(".pdf") } ?: 0
+        val firstWrite = !manifest.exists() &&
+            !File(root, "manifest.json.bak").exists() &&
+            originalFiles == 1 && target(fp).isFile
+        val previous = if (firstWrite) JSONArray() else rows()
         val next = JSONArray()
         for (i in 0 until previous.length()) {
             val obj = previous.optJSONObject(i) ?: continue
