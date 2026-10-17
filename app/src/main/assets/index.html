@@ -674,7 +674,7 @@ b,strong{font-weight:700}
 (function () { try {
   var p = JSON.parse(localStorage.getItem("qbank-progress-v2") || "null") || {}, r = document.documentElement;
   window.__hostTheme = r.getAttribute("data-theme");
-  if (p.accent && p.accent !== "amber") r.setAttribute("data-accent", p.accent);
+  if (p.accent && p.accent !== "forest") r.setAttribute("data-accent", p.accent);
   if (p.mode === "light" || p.mode === "dark") r.setAttribute("data-theme", p.mode);
   if (p.mode === "black") { r.setAttribute("data-theme", "dark"); r.setAttribute("data-black", "1"); }
 } catch (e) {} })();
@@ -970,6 +970,7 @@ b,strong{font-weight:700}
       </div>
       <p class="note" id="modeNote"></p>
       <div class="swatches" role="radiogroup" aria-label="Colour">
+        <button type="button" class="swatch" role="radio" data-accent="forest" aria-checked="false"><i style="--a:#34735F;--b:#173D32"></i><span>Forest</span></button>
         <button type="button" class="swatch" role="radio" data-accent="amber" aria-checked="false"><i style="--a:#A25B00;--b:#132029"></i><span>Amber</span></button>
         <button type="button" class="swatch" role="radio" data-accent="ocean" aria-checked="false"><i style="--a:#1D5FB8;--b:#0F2A4D"></i><span>Ocean</span></button>
         <button type="button" class="swatch" role="radio" data-accent="teal" aria-checked="false"><i style="--a:#0B7A72;--b:#0E3B3A"></i><span>Teal</span></button>
@@ -1238,6 +1239,7 @@ b,strong{font-weight:700}
 </style>
 <link rel="stylesheet" href="phase3.css">
 <link rel="stylesheet" href="phase6.css">
+<link rel="stylesheet" href="phase6-accent.css">
 <script>window.__ANDROID__ = true;</script>
 <script src="pdf.min.js"></script>
 <script>
@@ -3222,6 +3224,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     try { p = JSON.parse(localStorage.getItem(PKEY) || "null"); } catch (e) {}
     if (!p || p.v !== 2 || !p.files) p = { v: 2, files: {}, shuffle: false };
     if (!p.mixPrefs) p.mixPrefs = { source: "pyq", subjects: null, balance: false };
+    if (!p.accent) p.accent = "forest";
     if (p.last === undefined) {
       p.last = null;
       Object.keys(p.files).forEach(function (fp) {
@@ -5557,7 +5560,7 @@ if (typeof module !== "undefined") module.exports = TParse;
   }
 
   /* ---------- settings: question timer, theme, marking ---------- */
-  var PALETTES = ["amber", "ocean", "teal", "indigo", "violet", "rose", "sepia", "graphite"];
+  var PALETTES = ["forest", "amber", "ocean", "teal", "indigo", "violet", "rose", "sepia", "graphite"];
   function negOn() { return !store.gt || store.gt.neg !== false; }
   function isDarkNow() {
     var t = document.documentElement.getAttribute("data-theme");
@@ -5591,7 +5594,7 @@ if (typeof module !== "undefined") module.exports = TParse;
   var MODE_NOTES = { auto: "Follows your phone's light or dark setting.", light: "Always light.", dark: "Always dark.", black: "Dark with pure black backgrounds, easiest on the eyes at night." };
   function openSettings() { show("v-settings"); renderSettings(); window.scrollTo(0, 0); }
   function renderSettings() {
-    var mode = store.mode || "auto", acc = PALETTES.indexOf(store.accent) >= 0 ? store.accent : "amber";
+    var mode = store.mode || "auto", acc = PALETTES.indexOf(store.accent) >= 0 ? store.accent : "forest";
     $("setTimer").checked = !!store.timer;
     document.querySelectorAll(".segbtn[data-mode]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.mode === mode)); });
     document.querySelectorAll(".swatch[data-accent]").forEach(function (b) { b.setAttribute("aria-checked", String(b.dataset.accent === acc)); });
@@ -6819,7 +6822,7 @@ if (typeof module !== "undefined") module.exports = TParse;
   function splitFull(k) { var t = String(k), b = t.lastIndexOf("|"), a = t.lastIndexOf("|", b - 1); return { fp: t.slice(0, a), i: +t.slice(a + 1, b), n: +t.slice(b + 1) }; }
   function settingsNow() {
     var g = store.gt || {};
-    return { accent: store.accent || "amber", mode: store.mode || "auto", timer: !!store.timer, textSize: store.textSize || "md", shuffle: !!store.shuffle,
+    return { accent: store.accent || "forest", mode: store.mode || "auto", timer: !!store.timer, textSize: store.textSize || "md", shuffle: !!store.shuffle,
       neg: g.neg !== false, pace: g.pace == null ? "1" : String(g.pace) };
   }
   function applySettings(v) {
