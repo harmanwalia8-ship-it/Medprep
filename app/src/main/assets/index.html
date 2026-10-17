@@ -696,7 +696,7 @@ b,strong{font-weight:700}
     </div>
     <p class="status" id="openStatus" role="status" aria-live="polite"></p>
     <button id="emptyDriveRestore" type="button" class="btn primary" style="align-self:flex-start">Restore my library from Google Drive</button>
-    <button id="emptyRestoreVault" type="button" class="btn vault-empty-btn" hidden>Restore PDFs from a backup</button>
+    <button id="emptyRestoreVault" type="button" class="btn vault-empty-btn" hidden>Restore your library from a backup</button>
     <div class="example" aria-label="Example of how a question works">
       <span class="ex-tag">Example of a question</span>
       <p class="ex-q">Which electrolyte disturbance classically causes tall, peaked T waves on the ECG?</p>
@@ -7700,15 +7700,36 @@ if (typeof module !== "undefined") module.exports = TParse;
     return {restored:restored,failed:failed};
   }
 
+  async function restoreHtmlQbankSources(report) {
+    var imported=0, failed=[], sources=htmlVaultRecords();
+    for (var i=0;i<sources.length;i++) {
+      var row=sources[i];
+      if (subj(row.fp)) continue;
+      if (report) report("Restoring HTML QBank " + (i+1) + " of " + sources.length + "…");
+      try {
+        var url=NATIVE.htmlUrl(row.fp);
+        if (!url) throw Error("Invalid original HTML source ID");
+        var response=await fetch(url);
+        if (!response.ok) throw Error("Cannot read saved HTML source");
+        var fileName=/\.html?$/i.test(row.name || "") ? row.name : "QBank.html";
+        await addFiles([new File([await response.blob()],fileName,{type:"text/html"})]);
+        if (subj(row.fp)) imported++; else failed.push(fileName);
+      } catch(e) { console.error("HTML QBank restore",e);failed.push(row.name||row.fp); }
+    }
+    return {imported:imported,failed:failed};
+  }
   async function restoreVault() {
     if (!vaultAvailable() || vaultBusy) return;
     paintVault("Choose Medprep-Library-Backup.zip from your device or Google Drive.");
     var result = await nativeCall("vaultrestore", function () { NATIVE.vaultRestore(); });
     if (!result.ok) { if (result.data !== "cancelled") paintVault("Restore failed: " + result.data, true); else vaultRefresh(); return; }
     var archive = vaultRefresh();
-    paintVault("PDFs recovered. Scanning documents into the QBank…");
+    paintVault("Documents recovered. Scanning PDFs and HTML into the QBank…");
     var scan = await restoreNativePdfLibrary(archive, function(msg){paintVault(msg);});
     var restored = scan.restored, failed = scan.failed;
+    var htmlScan = await restoreHtmlQbankSources(function(msg){paintVault(msg);});
+    restored += htmlScan.imported;
+    failed = failed.concat(htmlScan.failed);
     vaultRefresh();
     var progressResult = "", progressIssue = "";
     try {
@@ -7808,23 +7829,8 @@ if (typeof module !== "undefined") module.exports = TParse;
       var archive = vaultRefresh();
       var pdfScan = await restoreNativePdfLibrary(archive, function(msg){cloudStatus(msg);});
       var imported = pdfScan.restored, failed = pdfScan.failed;
-      var htmlImports = 0, htmlFailed = [];
-      var htmlDownloads = htmlVaultRecords();
-      for (var h = 0; h < htmlDownloads.length; h++) {
-        var original = htmlDownloads[h];
-        if (subj(original.fp)) continue;
-        cloudStatus("Restoring HTML QBank " + (h+1) + " of " + htmlDownloads.length + "…");
-        try {
-          var url = NATIVE.htmlUrl(original.fp);
-          if (!url) throw Error("Invalid HTML source ID");
-          var request = await fetch(url);
-          if (!request.ok) throw Error("HTML source missing");
-          var name = /\.html?$/i.test(original.name || "") ? original.name : "QBank.html";
-          var input = new File([await request.blob()],name,{type:"text/html"});
-          await addFiles([input]);
-          if (subj(original.fp)) htmlImports++; else htmlFailed.push(name);
-        } catch(e){console.error("HTML QBank restore",e);htmlFailed.push(original.name);}
-      }
+      var htmlRestored = await restoreHtmlQbankSources(function(msg){cloudStatus(msg);});
+      var htmlImports=htmlRestored.imported,htmlFailed=htmlRestored.failed;
 
       cloudStatus("Merging bookmarks, practice history and test attempts…");
       var combined = await myDoc(), peers = summary.snapshots || [], errors = [];
