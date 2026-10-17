@@ -951,6 +951,7 @@ b,strong{font-weight:700}
       </div><span class="vault-live" id="cloudBadge">Beta</span></div>
       <p class="note">Choose the <b>same Google account</b> on your phone and tablet. Syncs PDFs, HTML QBanks, grand-test materials, bookmarks, test results and practice history while retaining offline access.</p>
       <p class="vault-status" id="cloudStatus" role="status" aria-live="polite">No Google account connected. Your local study library remains available offline.</p>
+      <p class="mp8-last-sync" id="cloudLastSuccessful">No confirmed Google Drive sync from this device yet.</p>
       <div class="vault-actions">
         <button class="btn primary" id="cloudConnect" type="button">Connect Google Drive &amp; sync</button>
         <label class="switch" style="align-self:center" for="cloudAuto">
@@ -5624,6 +5625,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     renderSyncCard();
     var el=$("cloudRemovedCount");if(el)el.textContent=cloudHidden().length+" removed file(s) on this device";
     vaultRefresh();
+    cloudLastStatus();
   }
 
   /* ---------- the 1-minute question timer (practice) ---------- */
@@ -7932,9 +7934,19 @@ if (typeof module !== "undefined") module.exports = TParse;
 
   var cloudBusy = false, cloudDue = null;
   var cloudAuto = (function(){try{return localStorage.getItem("medprep-cloud-auto") === "1";}catch(e){return false;}})();
+  function cloudLastStatus() {
+    var label = $("cloudLastSuccessful");
+    if (!label) return;
+    var t=0;
+    try{t=Number(localStorage.getItem("medprep-cloud-last")||0);}catch(e){}
+    label.textContent=t && t<=Date.now()
+      ? "Last confirmed sync on this device: "+new Date(t).toLocaleString()
+      : "No confirmed Google Drive sync from this device yet.";
+  }
   function cloudStatus(s, error) {
     var label = $("cloudStatus");
     if (label) { label.textContent = s; label.style.color = error ? "#b33636" : ""; }
+    cloudLastStatus();
   }
   function cloudSchedule(ms) {
     if (!cloudAuto || cloudBusy || !LIB.length && !TESTS.length) return;
@@ -8031,7 +8043,7 @@ if (typeof module !== "undefined") module.exports = TParse;
         (failed.length ? " · Couldn't scan: " + listJoin(failed) : "") +
         " · HTML " + (summary.htmlUploaded||0) + " uploaded / " + (summary.htmlDownloaded||0) + " downloaded / " + htmlImports + " imported" +
         (htmlFailed.length ? " · HTML scan failed: " + listJoin(htmlFailed) : "") +
-        " · " + peers.length + " other device snapshot(s) merged", !!failed.length);
+        " · " + peers.length + " other device snapshot(s) merged", !!(failed.length || htmlFailed.length));
       if (LIB.length || TESTS.length) showLibrary();
       // A partial source scan is not proof that restoring locally removed files succeeded.
       return !failed.length && !htmlFailed.length;
