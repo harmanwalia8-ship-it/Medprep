@@ -7939,10 +7939,10 @@ if (typeof module !== "undefined") module.exports = TParse;
     });
   }
 
-  async function cloudRun(interactive) {
-    if (cloudBusy) return;
+  async function cloudRun(interactive, restoreExcluded) {
+    if (cloudBusy) return false;
     if (!NATIVE || !NATIVE.cloudSync || !vaultAvailable()) {
-      cloudStatus("Cloud syncing requires the Android app. Your study data is safe on this device.", true); return;
+      cloudStatus("Cloud syncing requires the Android app. Your study data is safe on this device.", true); return false;
     }
     cloudBusy = true;
     var button = $("cloudConnect");
@@ -7960,7 +7960,7 @@ if (typeof module !== "undefined") module.exports = TParse;
       if (unavailable.length) throw Error(unavailable.length + " HTML QBank source(s) need reimporting before they can sync across devices");
       cloudStatus("Connecting to Google Drive. Choose the same account on both devices…");
       var mine = await packDoc(await myDoc(), syncPass());
-      var response = await nativeCall("cloud", function(){NATIVE.cloudSync(DEV, mine, cloudCatalog(), JSON.stringify(cloudHidden()));});
+      var response = await nativeCall("cloud", function(){NATIVE.cloudSync(DEV, mine, cloudCatalog(), JSON.stringify(restoreExcluded ? [] : cloudHidden()));});
       if (!response.ok) throw Error(response.data || "Cloud sync failed");
       var summary = JSON.parse(response.data);
       // Restore original Marrow screenshot chapter grouping without prompting the tablet.
@@ -8009,7 +8009,7 @@ if (typeof module !== "undefined") module.exports = TParse;
       // Upload the newly merged progress as this device's own shard, never replacing
       // another phone/tablet's document. Subsequent devices then receive the union.
       var mergedEnvelope = await packDoc(await myDoc(), syncPass());
-      var finish = await nativeCall("cloud", function(){NATIVE.cloudSync(DEV, mergedEnvelope, cloudCatalog(), JSON.stringify(cloudHidden()));});
+      var finish = await nativeCall("cloud", function(){NATIVE.cloudSync(DEV, mergedEnvelope, cloudCatalog(), JSON.stringify(restoreExcluded ? [] : cloudHidden()));});
       if (!finish.ok) throw Error("PDFs and progress restored, but final cloud upload failed: " + finish.data);
       var date = new Date();
       try {localStorage.setItem("medprep-cloud-last", String(date.getTime()));} catch(e){}
@@ -8020,9 +8020,13 @@ if (typeof module !== "undefined") module.exports = TParse;
         (htmlFailed.length ? " · HTML scan failed: " + listJoin(htmlFailed) : "") +
         " · " + peers.length + " other device snapshot(s) merged", !!failed.length);
       if (LIB.length || TESTS.length) showLibrary();
+      // A partial source scan is not proof that restoring locally removed files succeeded.
+      return !failed.length && !htmlFailed.length;
     } catch (error) {
       console.error("Medprep Drive sync", error);
-      cloudStatus("Google Drive sync: " + (error.message || String(error)) + ". Your local library is unchanged.", true);
+      cloudStatus("Google Drive sync: " + (error.message || String(error)) +
+        ". Existing local source files remain intact. Some downloads or progress may already have been restored.", true);
+      return false;
     } finally {
       cloudRestoreMarrowHints = {};
       cloudRestoreSubjectHints = {};
@@ -8032,12 +8036,24 @@ if (typeof module !== "undefined") module.exports = TParse;
       if (cloudAuto) cloudSchedule(15 * 60 * 1000);
     }
   }
-  if ($("cloudRestoreLocal")) $("cloudRestoreLocal").addEventListener("click",function(){
-    var count=cloudHidden().length;
+  // Never clear the device-only exclusion list before Drive authorization and
+  // re-import have succeeded. A failed or canceled account prompt must be retryable.
+  if ($("cloudRestoreLocal")) $("cloudRestoreLocal").addEventListener("click",async function(){
+    var pending=cloudHidden(),count=pending.length;
     if(!count){cloudStatus("There are no locally removed cloud files to restore.");return;}
-    cloudSetHidden([]);
-    cloudStatus("Local removals cleared; authorizing Google Drive to restore "+count+" file(s)…");
-    cloudRun(true);
+    if(cloudBusy){cloudStatus("Another sync is already running. Retry restore once it finishes.");return;}
+    this.disabled=true;
+    try {
+      cloudStatus("Restoring "+count+" locally removed source file(s) from Drive…");
+      var restored=await cloudRun(true,true);
+      if(restored){
+        cloudSetHidden([]);
+        cloudStatus("Drive restore finished; the device-only removal list has been cleared.");
+      } else {
+        cloudStatus("Restore was incomplete or canceled. Your "+count+
+          " device-only removal choices have been kept; retry whenever you're ready.",true);
+      }
+    } finally {this.disabled=false;}
   });
   if ($("cloudConnect")) $("cloudConnect").addEventListener("click", function(){cloudRun(true);});
   if ($("cloudAuto")) {
