@@ -9,7 +9,7 @@ Status: **development / private release-candidate preparation**, not a certified
 | Debug APK from `Android debug build` | `app.qbankpractice.dev` | Test / debug certificate; optionally pinned by repo secrets | Installs alongside `app.qbankpractice`; will only update previous debug builds if their signing certificates match |
 | Private candidate from `Signed Medprep release candidate` | `app.qbankpractice` | **Mandatory provided release keystore** + pinned SHA-256 validation | Can update `app.qbankpractice` only if its certificate matches the already-installed package and versionCode is higher |
 
-Both are currently version **1.9.0-rc1**, **versionCode 10900** (debug adds `-debug` to the displayed versionName). The candidate is not generated without private signing secrets. If the certificate of an old APK doesn't match, Android prevents an in-place update; uninstalling the old app will erase its app-private QBank data. Export a complete backup first.
+Both are currently version **1.9.0-rc2**, **versionCode 10901** (debug adds `-debug` to the displayed versionName). The candidate is not generated without private signing secrets. If the certificate of an old APK doesn't match, Android prevents an in-place update; uninstalling the old app will erase its app-private QBank data. Export a complete backup first.
 
 The APK provides **Settings → Sync and backup → App details and update identity** (collapsed by default). It shows the installed package, version, debug/release type, certificate **SHA-256** (upgrades) and **SHA-1** (Google OAuth), with a copy action. The fingerprint is public certificate data, not a signing secret.
 
