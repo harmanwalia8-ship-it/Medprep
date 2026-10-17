@@ -5774,7 +5774,9 @@ if (typeof module !== "undefined") module.exports = TParse;
     await saveTests();
     var d = docs.get(fp); if (d) { docs.delete(fp); d.p.then(function (x) { try { x.destroy(); } catch (e) {} }, function () {}); }
     delete META[fp]; delete LD[fp]; delete store.files[fp];
-    await IDB.del("pdf:" + fp); await IDB.delPrefix("lesson:" + fp + ":");
+    await IDB.del("pdf:" + fp); await IDB.del("pdfkey:" + fp);
+    try { if (NATIVE && NATIVE.vaultDelete) { NATIVE.vaultDelete(fp); NATIVE.vaultDelete("key:" + fp); } } catch(e){}
+    await IDB.delPrefix("lesson:" + fp + ":");
     var g = gtStore(); delete g.active[fp];
     g.done = g.done.filter(function (a) { return a.fp !== fp; });
     saveStore();
@@ -5844,7 +5846,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     });
   }
   function closePick(v) { $("pickSheet").hidden = true; document.body.style.overflow = ""; var r = pickResolve; pickResolve = null; if (r) r(v); }
-  async function attachKey(t, key, keyName) {
+  async function attachKey(t, key, keyName, keyFile) {
     var data = await IDB.get(lessonKey(t.fp, 1));
     if (!data) return 0;
     var n = 0;
@@ -5857,6 +5859,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     await IDB.set(lessonKey(t.fp, 1), data);
     if (LD[t.fp]) delete LD[t.fp];
     t.keyed = n; t.keyName = keyName || t.keyName || "";
+    if (keyFile && await IDB.set("pdfkey:" + t.fp, keyFile)) t.keySize = keyFile.size;
     await saveTests();
     // attempts already made are marked again with the new answers
     var g = gtStore(), byN = {};
@@ -5929,6 +5932,10 @@ if (typeof module !== "undefined") module.exports = TParse;
         name: x.f.name, size: x.f.size, pages: x.r.pages, n: qs.length, keyed: keyed, keyName: x.key ? x.key.f.name : (keyed ? "" : ""), added: Date.now() };
       var ok = await IDB.set("pdf:" + t.fp, x.f) && await IDB.set(lessonKey(t.fp, 1), { title: t.title, questions: qs, answersFound: keyed });
       if (!ok) { await IDB.del("pdf:" + t.fp); out.failed.push(x.f.name + " (not enough storage space on this device)"); continue; }
+      if (x.key && x.key.f && await IDB.set("pdfkey:" + t.fp, x.key.f)) {
+        t.keySize = x.key.f.size;
+        t.keyName = x.key.f.name;
+      }
       TESTS.push(t); testMetaFor(t);
       out.added.push(t.title + " (" + t.n + " questions" + (keyed >= t.n ? ", answer key added" : keyed ? ", " + keyed + " answers" : ", no answer key yet") + ")");
       out.fps.push(t.fp);
@@ -5949,7 +5956,7 @@ if (typeof module !== "undefined") module.exports = TParse;
         }
       }
       if (!target) { out.failed.push(kx.f.name + " (an answer key, but there's no test without one to add it to; add it together with its questions PDF)"); continue; }
-      var got = await attachKey(target, kx.r.key, kx.f.name);
+      var got = await attachKey(target, kx.r.key, kx.f.name, kx.f);
       out.keyed.push(target.title + " (" + got + " of " + target.n + " answers)");
       if (out.fps.indexOf(target.fp) < 0) out.fps.push(target.fp);
     }
@@ -7554,6 +7561,10 @@ if (typeof module !== "undefined") module.exports = TParse;
       if (s.kind === "m") (s.files || []).forEach(function (f) { files.push({ fp:f.fp, name:f.name, size:f.size }); });
       else if (s.kind !== "html") files.push({ fp:s.fp, name:s.name, size:s.size });
     });
+    TESTS.forEach(function(t){
+      files.push({ fp:t.fp, name:t.name, size:t.size });
+      if (t.keySize > 0) files.push({ fp:"key:" + t.fp, name:t.keyName || "Answer-key.pdf", size:t.keySize });
+    });
     return files;
   }
   function paintVault(message, error) {
@@ -7577,7 +7588,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     return files;
   }
   async function mirrorOnePdf(entry, index, count) {
-    var fp = entry.fp, blob = await IDB.get("pdf:" + fp);
+    var fp = entry.fp, blob = await IDB.get(fp.indexOf("key:") === 0 ? "pdfkey:" + fp.slice(4) : "pdf:" + fp);
     if (!blob || !blob.size) return false;
     if (NATIVE.vaultHas(fp, blob.size)) return true;
     if (!NATIVE.vaultBegin(fp, entry.name || "QBank.pdf", blob.size)) throw new Error("Couldn't start copying " + entry.name);
