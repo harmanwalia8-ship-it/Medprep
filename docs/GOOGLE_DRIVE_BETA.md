@@ -35,6 +35,8 @@ For local release builds, Gradle reads `MEDPREP_RELEASE_KEYSTORE`, `MEDPREP_RELE
 
 ## How this beta sync works
 
+- Grand-test source PDFs are mirrored too. When an answer-key PDF is imported together with a test or added later, its original PDF is preserved and paired again during cloud/manual restoration. Existing keyed answers remain in the local parsed test record; physical-device verification remains necessary.
+- Per-device library catalogs carry subject/bank mapping for ordinary PDFs and HTML, plus Marrow chapter groups and grand-test metadata.
 - Imported PDFs and original HTML QBanks are mirrored in Android app-private storage, identified by SHA-256. Drive appData stores `mp_pdf_<sha256>.pdf` and `mp_html_<sha256>.html` objects per content hash, with original filename and parser fingerprint metadata.
 - On sync, missing PDFs and HTML source files are downloaded and verified (type, size, SHA-256), then re-imported by the original QBank scanners.
 - Each device writes `mp_progress_<device-id>.json` in Drive appData. Neither device overwrites the other device's file. Progress records and bookmarks merge using the existing `mergeDocs` machinery after downloads and re-imports.
