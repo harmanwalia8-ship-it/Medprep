@@ -67,7 +67,11 @@ class HtmlVault(context: Context) {
         return d.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
     }
     private fun looksLikeHtml(file: File): Boolean = try {
-        val bytes = file.inputStream().use { it.readNBytes(8192) }
+        val bytes = file.inputStream().use { input ->
+            val buf = ByteArray(8192)
+            val n = input.read(buf)
+            if (n <= 0) ByteArray(0) else buf.copyOf(n)
+        }
         val header = String(bytes, Charsets.UTF_8).lowercase()
         "<html" in header || "<!doctype" in header || "<script" in header ||
             "questions" in header || "qbank" in header
@@ -176,7 +180,8 @@ class HtmlVault(context: Context) {
         if (!Regex("^[a-f0-9]{64}\\.html$").matches(filename)) return null
         val file = File(folder, filename)
         if (!file.isFile) return null
-        return WebResourceResponse("text/html", "UTF-8", FileInputStream(file)).apply {
+        // Source is downloaded with fetch() and passed to QImport; never execute user HTML as a page.
+        return WebResourceResponse("application/octet-stream", null, FileInputStream(file)).apply {
             responseHeaders = mapOf("Cache-Control" to "no-store",
                 "Content-Disposition" to "attachment", "X-Content-Type-Options" to "nosniff")
         }
