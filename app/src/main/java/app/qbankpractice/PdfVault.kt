@@ -1,6 +1,7 @@
 package app.qbankpractice
 
 import android.content.Context
+import android.util.AtomicFile
 import android.webkit.WebResourceResponse
 import org.json.JSONArray
 import org.json.JSONObject
@@ -21,6 +22,7 @@ import java.util.zip.ZipOutputStream
 class PdfVault(context: Context) {
     private val root = File(context.filesDir, "pdf_vault").also { it.mkdirs() }
     private val manifest = File(root, "manifest.json")
+    private val durableIndex = AtomicFile(manifest)
     private data class Transfer(val fp: String, val name: String, val size: Long, val temp: File,
                                 val output: FileOutputStream, var written: Long = 0)
     private var transfer: Transfer? = null
@@ -34,18 +36,41 @@ class PdfVault(context: Context) {
         .digest(bytes).joinToString("") { "%02x".format(it.toInt() and 255) }
     private fun hashText(text: String) = hash(text.toByteArray(Charsets.UTF_8))
     private fun target(fp: String) = File(root, "${hashText(fp)}.pdf")
-    private fun entries(): JSONObject = try { JSONObject(manifest.readText(Charsets.UTF_8)) }
-        catch (_: Exception) { JSONObject().put("version", 1).put("files", JSONArray()) }
-    private fun rows(): JSONArray = entries().optJSONArray("files") ?: JSONArray()
+    // Fail closed on damaged index data. The original source files stay untouched
+    // so a backup or reimport can repair the library without silent data loss.
+    private fun entries(): JSONObject {
+        val bytes = try { durableIndex.readFully() }
+            catch (_: java.io.FileNotFoundException) {
+                check(root.listFiles()?.none { it.name.endsWith(".pdf") } != false) {
+                    "PDF index missing while saved source files exist. Restore your index or reimport."
+                }
+                return JSONObject().put("version", 1).put("files", JSONArray())
+            }
+        return try {
+            JSONObject(String(bytes, Charsets.UTF_8)).also {
+                check(it.optInt("version") == 1 && it.optJSONArray("files") != null) {
+                    "Invalid PDF library index"
+                }
+            }
+        } catch (e: Exception) {
+            throw IllegalStateException("PDF library index is damaged. Saved PDFs were not deleted.", e)
+        }
+    }
+    private fun rows(): JSONArray = entries().getJSONArray("files")
     private fun safeFp(fp: String) = fp.isNotBlank() && fp.length <= 512 && !fp.contains('\u0000')
     private fun safeName(name: String) = name.replace(Regex("[\\r\\n\\t\\u0000-\\u001f]"), " ").take(220)
     private fun store(rows: JSONArray) {
-        val tmp = File(root, "manifest.tmp")
-        FileOutputStream(tmp).use { o ->
-            o.write(JSONObject().put("version", 1).put("files", rows).toString().toByteArray(Charsets.UTF_8))
-            o.fd.sync()
+        // AtomicFile keeps the prior complete manifest until the replacement has
+        // been safely written, and recovers it if the process dies mid-write.
+        val stream = durableIndex.startWrite()
+        try {
+            stream.write(JSONObject().put("version", 1).put("files", rows)
+                .toString().toByteArray(Charsets.UTF_8))
+            durableIndex.finishWrite(stream)
+        } catch (e: Exception) {
+            durableIndex.failWrite(stream)
+            throw e
         }
-        check(tmp.renameTo(manifest)) { "Cannot save PDF index" }
     }
     private fun putRecord(fp: String, name: String, size: Long, checksum: String) {
         val previous = rows()
