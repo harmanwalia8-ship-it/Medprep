@@ -2,6 +2,7 @@ package app.qbankpractice
 
 import android.content.Context
 import android.util.Base64
+import android.util.AtomicFile
 import android.webkit.WebResourceResponse
 import org.json.JSONArray
 import org.json.JSONObject
@@ -22,6 +23,7 @@ import java.nio.file.AtomicMoveNotSupportedException
 class HtmlVault(context: Context) {
     private val folder = File(context.filesDir, "html_vault").also { it.mkdirs() }
     private val index = File(folder, "manifest.json")
+    private val durableIndex = AtomicFile(index)
     private val maxFile = 512L * 1024 * 1024
     private data class Transfer(
         val fp: String, val name: String, val expected: Long, val partial: File,
@@ -35,16 +37,32 @@ class HtmlVault(context: Context) {
     private fun safeFp(fp: String) = Regex("^html:[a-f0-9]{8,80}$").matches(fp)
     private fun safeName(name: String) = name.replace(Regex("[\\r\\n\\t\\u0000-\\u001f]"), " ").take(180)
     private fun dest(fp: String) = File(folder, sha(fp) + ".html")
-    private fun records(): JSONArray = try {
-        JSONObject(index.readText()).getJSONArray("files")
-    } catch (_: Exception) { JSONArray() }
-    private fun writeRecords(rows: JSONArray) {
-        val temp = File(folder, "manifest.part")
-        FileOutputStream(temp).use {
-            it.write(JSONObject().put("version", 1).put("files", rows).toString().toByteArray())
-            it.fd.sync()
+    private fun records(): JSONArray {
+        val bytes = try { durableIndex.readFully() }
+            catch (_: java.io.FileNotFoundException) {
+                check(folder.listFiles()?.none { it.name.endsWith(".html") } != false) {
+                    "HTML index missing while saved sources exist. Restore your index or reimport."
+                }
+                return JSONArray()
+            }
+        return try {
+            val json = JSONObject(String(bytes, Charsets.UTF_8))
+            check(json.optInt("version") == 1) { "Unsupported HTML library index" }
+            json.getJSONArray("files")
+        } catch (e: Exception) {
+            throw IllegalStateException("HTML library index is damaged. Original HTML files were not deleted.", e)
         }
-        check(temp.renameTo(index)) { "Cannot update HTML vault index" }
+    }
+    private fun writeRecords(rows: JSONArray) {
+        val stream = durableIndex.startWrite()
+        try {
+            stream.write(JSONObject().put("version", 1).put("files", rows)
+                .toString().toByteArray(Charsets.UTF_8))
+            durableIndex.finishWrite(stream)
+        } catch (e: Exception) {
+            durableIndex.failWrite(stream)
+            throw e
+        }
     }
     private fun save(fp: String, name: String, size: Long, digest: String) {
         val prev = records()
