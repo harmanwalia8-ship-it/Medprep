@@ -66,7 +66,7 @@ class DriveCloud(private val vault: PdfVault, private val html: HtmlVault) {
             for (i in 0 until files.length()) {
                 val f = files.optJSONObject(i) ?: continue
                 val name = f.optString("name")
-                if (name.startsWith("mp_pdf_") || name.startsWith("mp_html_") || name.startsWith("mp_progress_")) {
+                if (name.startsWith("mp_pdf_") || name.startsWith("mp_html_") || name.startsWith("mp_catalog_") || name.startsWith("mp_progress_")) {
                     result.add(Remote(f.getString("id"), name, f.optJSONObject("appProperties") ?: JSONObject()))
                     check(result.size <= maxResult + 50) { "Too many Medprep cloud objects" }
                 }
@@ -151,14 +151,36 @@ class DriveCloud(private val vault: PdfVault, private val html: HtmlVault) {
         return text
     }
 
+    private fun downloadCatalog(token: String, id: String): String {
+        val output = java.io.ByteArrayOutputStream()
+        downloadStream(token, id) { input ->
+            val buf = ByteArray(8192)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                check(output.size() + n <= 1024 * 1024) { "Remote study catalog exceeds 1 MB" }
+                output.write(buf, 0, n)
+            }
+        }
+        val data = output.toString("UTF-8")
+        val obj = JSONObject(data)
+        check(obj.optInt("version") == 1 && obj.optJSONArray("subjects") != null) {
+            "Invalid cloud study catalog"
+        }
+        return data
+    }
+
     /**
      * Called only after explicit Google authorization. Remote revisions are sharded by device,
      * so one phone cannot overwrite another phone/tablet's progress file.
      */
-    @Synchronized fun sync(token: String, device: String, progress: String): String {
+    @Synchronized fun sync(token: String, device: String, progress: String, catalog: String): String {
         require(Regex("^[a-zA-Z0-9_-]{4,80}$").matches(device)) { "Invalid device ID" }
         require(progress.toByteArray().size <= maxProgressBytes &&
                 JSONObject(progress).optString("medprep") == "sync") { "Invalid study snapshot" }
+        require(catalog.toByteArray(Charsets.UTF_8).size <= 1024 * 1024 &&
+            JSONObject(catalog).optInt("version") == 1 &&
+            JSONObject(catalog).optJSONArray("subjects") != null) { "Invalid study library catalog" }
         val remote = list(token)
         var uploaded = 0
         var downloaded = 0
@@ -249,6 +271,29 @@ class DriveCloud(private val vault: PdfVault, private val html: HtmlVault) {
             htmlDownloaded++
         }
 
+        // Keep a small, per-device library catalog so remote Marrow chapters inherit their
+        // original subject name. Never overwrite another device's source metadata.
+        val ownCatalog = "mp_catalog_" + device + ".json"
+        val priorCatalog = remote.firstOrNull { it.name == ownCatalog }
+        if (priorCatalog == null) {
+            val bytes = catalog.toByteArray(StandardCharsets.UTF_8)
+            upload(token, ownCatalog, "application/json", null, bytes.size.toLong()) {
+                bytes.inputStream()
+            }
+        } else {
+            replaceProgress(token, priorCatalog.id, catalog)
+        }
+        val peerCatalogs = JSONArray()
+        var catalogBytes = 0
+        for (r in remote) {
+            if (!Regex("^mp_catalog_[a-zA-Z0-9_-]{4,80}\\.json$").matches(r.name) ||
+                r.name == ownCatalog) continue
+            val data = downloadCatalog(token, r.id)
+            catalogBytes += data.length
+            check(catalogBytes <= 6 * 1024 * 1024) { "Too many cloud study catalogs" }
+            peerCatalogs.put(JSONObject(data))
+        }
+
         // Device-owned progress shard. Different devices never write to the same Drive file.
         val own = "mp_progress_" + device + ".json"
         val mine = remote.firstOrNull { it.name == own }
@@ -270,6 +315,7 @@ class DriveCloud(private val vault: PdfVault, private val html: HtmlVault) {
         }
         return JSONObject().put("uploaded", uploaded).put("downloaded", downloaded)
             .put("snapshots", peerProgress).put("remotePdfCount", remotePdfByDigest.size)
+            .put("catalogs", peerCatalogs)
             .put("htmlUploaded", htmlUploaded).put("htmlDownloaded", htmlDownloaded)
             .put("device", device).toString()
     }
