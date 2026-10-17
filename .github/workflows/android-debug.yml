@@ -57,8 +57,29 @@ jobs:
         run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
       - name: Scan synthetic QBank PDF using bundled PDF.js
         run: node tests/pdf-smoke.js
+      - name: Verify debug APK identity, signing and bundled offline UI
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          "$APKSIGNER" verify "$APK"
+          "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/medprep-debug-badging.txt"
+          grep -q "package: name='app.qbankpractice.dev' versionCode='10900' versionName='1.9.0-rc1-debug'" "$RUNNER_TEMP/medprep-debug-badging.txt"
+          unzip -Z1 "$APK" > "$RUNNER_TEMP/medprep-debug-files.txt"
+          grep -Fxq 'assets/index.html' "$RUNNER_TEMP/medprep-debug-files.txt"
+          grep -Fxq 'assets/phase9.js' "$RUNNER_TEMP/medprep-debug-files.txt"
+          sha256sum "$APK"
+          if [ -n "${MEDPREP_DEBUG_KEYSTORE:-}" ]; then
+            echo 'Stable development signing certificate configured.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Warning: CI used a runner-specific debug certificate. Install may require uninstalling earlier debug APKs; their app data would be erased.' >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v4
         with:
-          name: Medprep-phase1-debug
+          name: Medprep-1.9.0-rc1-debug
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
           retention-days: 14
