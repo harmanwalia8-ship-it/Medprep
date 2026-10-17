@@ -87,6 +87,7 @@ jobs:
           "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/medprep-next-badging.txt"
           grep -q "package: name='app.qbankpractice.next' versionCode='10901' versionName='1.9.0-rc2-next'" "$RUNNER_TEMP/medprep-next-badging.txt"
           grep -q "application-label:'Medprep Next'" "$RUNNER_TEMP/medprep-next-badging.txt"
+          grep -q '^application-icon-' "$RUNNER_TEMP/medprep-next-badging.txt"
           unzip -Z1 "$APK" > "$RUNNER_TEMP/medprep-next-files.txt"
           grep -Fxq 'assets/index.html' "$RUNNER_TEMP/medprep-next-files.txt"
           grep -Fxq 'assets/phase9.js' "$RUNNER_TEMP/medprep-next-files.txt"
