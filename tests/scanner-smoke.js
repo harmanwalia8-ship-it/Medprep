@@ -41,10 +41,13 @@ const drive=fs.readFileSync(path.join(__dirname,'../app/src/main/java/app/qbankp
 for(const op of ['htmlHas','htmlBegin','htmlChunk','htmlFinish','htmlList','htmlUrl','htmlDelete'])
   assert.ok(bridge.includes('fun '+op+'('),'Android bridge missing '+op);
 assert.ok(html.includes('await mirrorHtmlSource(fp, f)'),'Original HTML source is mirrored after import');
-assert.ok(html.includes('NATIVE.htmlUrl(original.fp)'),'Remote HTML gets imported through QImport');
+assert.ok(html.includes('NATIVE.htmlUrl(row.fp)') && html.includes('restoreHtmlQbankSources('),'Remote HTML gets imported through QImport');
 assert.ok(drive.includes('mp_html_'),'Drive should sync original HTML sources');
 assert.ok(htmlVault.includes('hashFile(partial) == checksum'),'Downloaded HTML integrity must be checked');
 assert.ok(htmlVault.includes('WebResourceResponse("application/octet-stream"'),'Never serve source HTML as executable same-origin page');
+assert.ok(bridge.includes('vault.exportZip(out, snapshot, htmlVault)'),'Portable ZIP must contain original HTML imports');
+assert.ok(bridge.includes('vault.importZip(it, htmlVault)'),'Portable ZIP restore must extract original HTML');
+assert.ok(html.includes('var htmlScan = await restoreHtmlQbankSources'),'Manual ZIP must reimport HTML QBank source');
 
 assert.ok(html.includes('files.push({ fp:"key:" + t.fp'), 'Grand-test answer keys must be included in sync PDFs');
 assert.ok(html.includes('await addTestFiles(input, null, prior ? fp : null, true)'), 'Downloaded test + key PDFs must be paired');
