@@ -75,11 +75,15 @@
       .sort(function(a,b){return a.accuracy-b.accuracy || b.wrong-a.wrong || b.questions-a.questions;});
   }
   function forecast(stats, getDue, now) {
-    var out=[0,0,0,0,0,0,0], overdue=0;
-    stats.forEach(function(st){var x=getDue(st,now);if(!x)return;
-      var due=x.due;if(!Number.isFinite(due))return;
-      if(due<=now){overdue++;out[0]++;}
-      else {var days=Math.ceil((due-now)/DAY);if(days>=1&&days<=6)out[days]++;}
+    var out=[0,0,0,0,0,0,0],overdue=0;
+    var start=new Date(now);start.setHours(0,0,0,0);
+    stats.forEach(function(st) {
+      var x=getDue(st,now);if(!x || !Number.isFinite(x.due))return;
+      if(x.due<=now)overdue++;
+      var day=new Date(x.due);day.setHours(0,0,0,0);
+      var offset=Math.round((day.getTime()-start.getTime())/DAY);
+      if(offset<=0)out[0]++;
+      else if(offset<7)out[offset]++;
     });
     return {days:out,overdue:overdue,week:out.reduce(function(a,b){return a+b;},0)};
   }
