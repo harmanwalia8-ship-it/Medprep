@@ -3903,7 +3903,9 @@ if (typeof module !== "undefined") module.exports = TParse;
   $("addSubject").addEventListener("keydown", function (e) { if (e.key === "Enter" && this.value.trim()) { e.preventDefault(); closeAdd(this.value.trim()); } });
   async function addMarrow(cands, ctl, into) {
     var guess = into && subj(into) ? subj(into).subject : guessSubject(cands);
-    var name = await askSubject(cands, guess);
+    var hints = cands.map(function(c) { return cloudRestoreMarrowHints[c.id]; });
+    var agreed = hints.length && hints.every(function(h) { return h && h === hints[0]; });
+    var name = agreed ? hints[0] : await askSubject(cands, guess);
     if (!name) return { added: [], skipped: [], failed: [], cancelled: true };
     name = name.replace(/\s+/g, " ").trim().slice(0, 40);
     var s = marrowSubjects().filter(function (x) { return x.subject.toLowerCase() === name.toLowerCase(); })[0], fresh = !s;
@@ -3933,6 +3935,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     }
     return { added: added ? [s.subject + " (" + added + (added === 1 ? " chapter" : " chapters") + ")"] : [], skipped: skipped, failed: failed, fp: added ? s.fp : null };
   }
+  var cloudRestoreMarrowHints = {};
   var addInto = null;   // a Marrow subject the next picked files should go to
 
   async function addFiles(list) {
@@ -7669,6 +7672,16 @@ if (typeof module !== "undefined") module.exports = TParse;
     clearTimeout(cloudDue);
     cloudDue = setTimeout(function(){ cloudRun(false).catch(function(e){ console.error(e); }); }, ms || 60000);
   }
+  function cloudCatalog(){
+    return JSON.stringify({
+      version:1,updatedAt:Date.now(),
+      subjects:LIB.map(function(s){
+        return {fp:s.fp,kind:s.kind||"pdf",subject:s.subject,bank:s.bank||"",
+          files:(s.files||[]).map(function(f){return {fp:f.fp,n:f.n,i:f.i,title:f.title};})};
+      })
+    });
+  }
+
   async function cloudRun(interactive) {
     if (cloudBusy) return;
     if (!NATIVE || !NATIVE.cloudSync || !vaultAvailable()) {
@@ -7690,9 +7703,23 @@ if (typeof module !== "undefined") module.exports = TParse;
       if (unavailable.length) throw Error(unavailable.length + " HTML QBank source(s) need reimporting before they can sync across devices");
       cloudStatus("Connecting to Google Drive. Choose the same account on both devices…");
       var mine = await packDoc(await myDoc(), syncPass());
-      var response = await nativeCall("cloud", function(){NATIVE.cloudSync(DEV, mine);});
+      var response = await nativeCall("cloud", function(){NATIVE.cloudSync(DEV, mine, cloudCatalog());});
       if (!response.ok) throw Error(response.data || "Cloud sync failed");
       var summary = JSON.parse(response.data);
+      // Restore original Marrow screenshot chapter grouping without prompting the tablet.
+      cloudRestoreMarrowHints = {};
+      var remoteCatalogs = summary.catalogs || [];
+      remoteCatalogs.forEach(function(c){
+        if (!c || c.version !== 1 || !Array.isArray(c.subjects)) return;
+        c.subjects.forEach(function(g){
+          if(g.kind !== "m" || !g.subject || !Array.isArray(g.files)) return;
+          g.files.forEach(function(f){
+            if (typeof f.fp === "string" && f.fp.length <= 120 &&
+                !cloudRestoreMarrowHints[f.fp]) cloudRestoreMarrowHints[f.fp] = String(g.subject).slice(0,40);
+          });
+        });
+      });
+
       var archive = vaultRefresh();
       var imported = 0, failed = [];
       for (var i = 0; i < archive.length; i++) {
@@ -7741,7 +7768,7 @@ if (typeof module !== "undefined") module.exports = TParse;
       // Upload the newly merged progress as this device's own shard, never replacing
       // another phone/tablet's document. Subsequent devices then receive the union.
       var mergedEnvelope = await packDoc(await myDoc(), syncPass());
-      var finish = await nativeCall("cloud", function(){NATIVE.cloudSync(DEV, mergedEnvelope);});
+      var finish = await nativeCall("cloud", function(){NATIVE.cloudSync(DEV, mergedEnvelope, cloudCatalog());});
       if (!finish.ok) throw Error("PDFs and progress restored, but final cloud upload failed: " + finish.data);
       var date = new Date();
       try {localStorage.setItem("medprep-cloud-last", String(date.getTime()));} catch(e){}
@@ -7756,6 +7783,7 @@ if (typeof module !== "undefined") module.exports = TParse;
       console.error("Medprep Drive sync", error);
       cloudStatus("Google Drive sync: " + (error.message || String(error)) + ". Your local library is unchanged.", true);
     } finally {
+      cloudRestoreMarrowHints = {};
       cloudBusy = false;
       if (button) button.disabled = false;
       if (cloudAuto) cloudSchedule(15 * 60 * 1000);
