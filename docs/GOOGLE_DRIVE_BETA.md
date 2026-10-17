@@ -1,0 +1,57 @@
+# Google Drive sync: developer setup and test gates (Phase 4 beta)
+
+This implements **Google Drive appDataFolder** synchronization, not the legacy Drive-document picker backup. The original QBank parser and IndexedDB remain offline-first. The current build is **beta** until Google OAuth setup and two-device import + convergence tests succeed.
+
+## Account authorization setup
+
+1. Create/select a Google Cloud project. Enable **Google Drive API**.
+2. Set up the OAuth consent screen and test-user access when testing. Grant only the non-sensitive `https://www.googleapis.com/auth/drive.appdata` scope.
+3. Under Google Cloud → OAuth clients, register an **Android** client for each package/signing-certificate pair:
+   - Debug APK: `app.qbankpractice.dev` with the SHA-1 fingerprint of the actual debug APK signing certificate.
+   - Release APK: `app.qbankpractice` with the SHA-1 fingerprint of the release signing certificate.
+4. Both phone and tablet should install APKs using the same package ID and certificate, and select the **same Google account** in Medprep → Settings → Google Drive library sync.
+5. Test using a stable signing key. **Ephemeral GitHub Actions debug keystores can change between builds**, breaking both APK updates and OAuth certificate registration. Do not confuse CI compilation with authorized Google Drive runtime success.
+6. The Google sign-in grant is user initiated. Tokens are requested from Play services, kept only in memory for a single run, and not written to app storage/GitHub.
+
+Android OAuth configuration is external to this source repository. There is deliberately **no API key, token, shared password or OAuth client secret** in the APK. The provided original .jks must not be published in Git history.
+
+Google documentation:
+- https://developers.google.com/workspace/drive/api/guides/appdata
+- https://developer.android.com/identity/authorization
+- https://developers.google.com/android/reference/com/google/android/gms/auth/api/identity/AuthorizationClient
+
+## How this beta sync works
+
+- Imported PDFs are mirrored in Android app-private storage, identified by SHA-256. Drive appData contains a separate `mp_pdf_<sha256>.pdf` object per content hash, with original filename and parser fingerprint metadata.
+- On sync, missing PDFs are downloaded and verified (header, size, SHA-256), then re-imported by the original scanner.
+- Each device writes `mp_progress_<device-id>.json` in Drive appData. Neither device overwrites the other device's file. Progress records and bookmarks merge using the existing `mergeDocs` machinery after downloads and re-imports.
+- After merging, this device updates **its own** progress snapshot. Sync is manual unless the user enables automatic sync. Repeat on the other device to converge.
+- The app may create extra data objects when the same PDF is imported twice under different names; future cleanup/dedup work remains.
+- Existing manual JSON sync should be **disabled** while testing Drive automatic sync. Using two distinct sync mechanisms concurrently is not recommended.
+
+## Known limitations
+
+- **PDFs are not end-to-end encrypted in this preview.** They are stored in a private Google Drive app-data area. Progress envelopes support optional user passphrase encryption, using existing Medprep settings. Keep this beta limited to non-confidential study documents.
+- **HTML QBank source files are not yet uploaded.** The original HTML QBank import still works locally, but full HTML source parity remains a follow-up. This beta focuses on PDFs.
+- Automatic sync uses scheduled attempts while the app is active; Android may suspend the WebView when backgrounded. Robust WorkManager scheduling, network constraints, resumable recovery and retries remain follow-ups.
+- A newly restored Marrow screenshot PDF may need manual chapter assignment and optical recognition verification. Screenshot-only PDFs must be tested on both devices before asserting parity.
+- The backend uses resumable Drive uploads but currently retries failures by restarting a file; true chunk-resume and large-file recovery are not yet done.
+- Cloud deletion is not implemented. Local removal must never silently delete remote PDFs. Remote duplicate metadata and permanent deletion will need tombstones.
+- The provider can throttle or return errors; access-token refresh during an exceptionally large upload may require another sync.
+- There is currently no end-to-end automated integration test using a real Google Drive account; Android compilation and synthetic scanner checks are necessary but insufficient.
+
+## Two-device acceptance test
+
+1. On phone, import a Prepladder PDF containing multiple lessons; confirm exact option and answer counts.
+2. Connect Google Drive; verify each PDF appears once in the app-data folder without uploading personal files elsewhere.
+3. On tablet, select the same Google account. Sync; verify original PDFs, question counts, subjects and lessons match the phone.
+4. Bookmark, answer, and complete a test on phone; sync. Sync tablet; verify history and results.
+5. Go offline on both devices, answer distinct questions, then reconnect. Sync phone/tablet/phone; verify both answer records survive and no bookmarks vanish.
+6. Repeat with a real Marrow screenshot PDF, Prepladder PDF, GT + answer key; verify OCR/cropping behavior and metadata.
+7. Test corrupted download, no permissions, expired token, Drive unavailable, storage full, and process death during transfer.
+8. Verify on both a modern Android phone and Samsung tablet with larger display.
+9. Verify remote deletions with explicit per-device retention policy **before** advertising complete cloud library management.
+
+## Status
+
+Source prototype committed to `phase-1-preserve-scanner` for development and review; not a production-ready release. Do not merge without a clean Android CI build and full phone/tablet QA.
