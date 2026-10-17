@@ -19,6 +19,22 @@ val mpDebugAlias = System.getenv("MEDPREP_DEBUG_KEY_ALIAS")
 val mpDebugKeyPassword = System.getenv("MEDPREP_DEBUG_KEY_PASSWORD")
 val mpDebugConfigured = listOf(mpDebugStore, mpDebugPassword, mpDebugAlias, mpDebugKeyPassword)
     .all { !it.isNullOrBlank() }
+val mpDebugProvided = listOf(mpDebugStore, mpDebugPassword, mpDebugAlias, mpDebugKeyPassword)
+    .any { !it.isNullOrBlank() }
+require(!mpDebugProvided || mpDebugConfigured) {
+    "Incomplete MEDPREP_DEBUG_* signing configuration. Set all four values or none."
+}
+if (mpDebugConfigured) {
+    require(file(mpDebugStore!!).isFile) { "MEDPREP_DEBUG_KEYSTORE file not found" }
+}
+val mpReleaseProvided = listOf(mpReleaseStore, mpReleasePassword, mpReleaseAlias, mpReleaseKeyPassword)
+    .any { !it.isNullOrBlank() }
+require(!mpReleaseProvided || mpReleaseConfigured) {
+    "Incomplete MEDPREP_RELEASE_* signing configuration. Set all four values or none."
+}
+if (mpReleaseConfigured) {
+    require(file(mpReleaseStore!!).isFile) { "MEDPREP_RELEASE_KEYSTORE file not found" }
+}
 
 android {
     namespace = "app.qbankpractice"
@@ -27,8 +43,9 @@ android {
         applicationId = "app.qbankpractice"
         minSdk = 26
         targetSdk = 34
-        versionCode = 10802
-        versionName = "1.8.2-dev"
+        // Must increase monotonically for Android installs to update safely.
+        versionCode = 10900
+        versionName = "1.9.0-rc1"
     }
     signingConfigs {
         if (mpReleaseConfigured) {
@@ -56,6 +73,7 @@ android {
             if (mpDebugConfigured) signingConfig = signingConfigs.getByName("medprepDev")
         }
         release {
+            isDebuggable = false
             if (mpReleaseConfigured) signingConfig = signingConfigs.getByName("medprepRelease")
             isMinifyEnabled = false
             isShrinkResources = false
@@ -109,3 +127,23 @@ val preparePdfJs = tasks.register("preparePdfJs") {
     }
 }
 tasks.named("preBuild") { dependsOn(preparePdfJs) }
+
+// Android permits generating an *unsigned* release APK. In Medprep this would
+// be misleading and could never update an existing signed installation.
+// The release variant therefore refuses to build unless all credentials exist.
+// Debug builds can remain independent, and never need the private release key.
+val verifyMedprepReleaseSigning = tasks.register("verifyMedprepReleaseSigning") {
+    group = "verification"
+    description = "Require stable release signing credentials before assembling a release candidate"
+    doLast {
+        check(mpReleaseConfigured) {
+            "Release APK blocked: supply MEDPREP_RELEASE_KEYSTORE, " +
+                "MEDPREP_RELEASE_STORE_PASSWORD, MEDPREP_RELEASE_KEY_ALIAS and MEDPREP_RELEASE_KEY_PASSWORD."
+        }
+        check(file(mpReleaseStore!!).isFile) { "Release signing keystore missing" }
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    dependsOn(verifyMedprepReleaseSigning)
+}
+
