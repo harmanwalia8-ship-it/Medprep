@@ -78,6 +78,7 @@ class PdfVault(context: Context) {
         val originalFiles = root.listFiles()?.count { it.name.endsWith(".pdf") } ?: 0
         val firstWrite = !manifest.exists() &&
             !File(root, "manifest.json.bak").exists() &&
+            !File(root, "manifest.json.new").exists() &&
             originalFiles == 1 && target(fp).isFile
         val previous = if (firstWrite) JSONArray() else rows()
         val next = JSONArray()
