@@ -67,7 +67,7 @@ jobs:
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           "$APKSIGNER" verify "$APK"
           "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/medprep-debug-badging.txt"
-          grep -q "package: name='app.qbankpractice.dev' versionCode='10900' versionName='1.9.0-rc1-debug'" "$RUNNER_TEMP/medprep-debug-badging.txt"
+          grep -q "package: name='app.qbankpractice.dev' versionCode='10901' versionName='1.9.0-rc2-debug'" "$RUNNER_TEMP/medprep-debug-badging.txt"
           unzip -Z1 "$APK" > "$RUNNER_TEMP/medprep-debug-files.txt"
           grep -Fxq 'assets/index.html' "$RUNNER_TEMP/medprep-debug-files.txt"
           grep -Fxq 'assets/phase9.js' "$RUNNER_TEMP/medprep-debug-files.txt"
@@ -85,7 +85,7 @@ jobs:
           test -s "$APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/medprep-next-badging.txt"
-          grep -q "package: name='app.qbankpractice.next' versionCode='10900' versionName='1.9.0-rc1-next'" "$RUNNER_TEMP/medprep-next-badging.txt"
+          grep -q "package: name='app.qbankpractice.next' versionCode='10901' versionName='1.9.0-rc2-next'" "$RUNNER_TEMP/medprep-next-badging.txt"
           grep -q "application-label:'Medprep Next'" "$RUNNER_TEMP/medprep-next-badging.txt"
           unzip -Z1 "$APK" > "$RUNNER_TEMP/medprep-next-files.txt"
           grep -Fxq 'assets/index.html' "$RUNNER_TEMP/medprep-next-files.txt"
@@ -112,7 +112,7 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Medprep-1.9.0-rc1-debug
+          name: Medprep-1.9.0-rc2-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
