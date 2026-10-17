@@ -4137,6 +4137,8 @@ if (typeof module !== "undefined") module.exports = TParse;
   async function removeSubject(fp) {
     await pauseBackground();
     var s = subj(fp);
+    if(s && s.kind==="m") (s.files||[]).forEach(function(f){cloudHide(f.fp);});
+    else cloudHide(fp);
     LIB = LIB.filter(function (x) { return x.fp !== fp; });
     await saveLib();
     var d = docs.get(fp); if (d) { docs.delete(fp); d.p.then(function (x) { try { x.destroy(); } catch (e) {} }, function () {}); }
@@ -5788,6 +5790,8 @@ if (typeof module !== "undefined") module.exports = TParse;
   async function removeTest(fp) {
     var t = testOf(fp);
     if (!t) return;
+    cloudHide(fp);
+    cloudHide("key:"+fp);
     TESTS = TESTS.filter(function (x) { return x.fp !== fp; });
     await saveTests();
     var d = docs.get(fp); if (d) { docs.delete(fp); d.p.then(function (x) { try { x.destroy(); } catch (e) {} }, function () {}); }
@@ -7755,6 +7759,26 @@ if (typeof module !== "undefined") module.exports = TParse;
 
 
   /* ---------- Drive sync: per-device progress shards + content-addressed PDFs ---------- */
+  // Local-only removals must not trigger a redownload of the original from Drive.
+  function cloudHidden() {
+    try {
+      var raw=JSON.parse(localStorage.getItem("medprep-cloud-hidden")||"[]");
+      return Array.isArray(raw) ? raw.filter(function(x){return typeof x==="string"&&x.length>0&&x.length<=512;}).slice(0,4000) : [];
+    } catch(e) {return [];}
+  }
+  function cloudSetHidden(files) {
+    try {localStorage.setItem("medprep-cloud-hidden",JSON.stringify(Array.from(new Set(files)).slice(0,4000)));}catch(e){}
+    var el=$("cloudRemovedCount");
+    if(el) el.textContent=cloudHidden().length+" removed file(s) on this device";
+  }
+  function cloudHide(fp) {
+    if(typeof fp!=="string"||!fp.length||fp.length>512)return;
+    cloudSetHidden(cloudHidden().concat(fp));
+  }
+  function cloudShow(fp) {
+    cloudSetHidden(cloudHidden().filter(function(x){return x!==fp;}));
+  }
+
   var cloudBusy = false, cloudDue = null;
   var cloudAuto = (function(){try{return localStorage.getItem("medprep-cloud-auto") === "1";}catch(e){return false;}})();
   function cloudStatus(s, error) {
