@@ -46,4 +46,8 @@ assert.ok(drive.includes('mp_html_'),'Drive should sync original HTML sources');
 assert.ok(htmlVault.includes('hashFile(partial) == checksum'),'Downloaded HTML integrity must be checked');
 assert.ok(htmlVault.includes('WebResourceResponse("application/octet-stream"'),'Never serve source HTML as executable same-origin page');
 
+assert.ok(html.includes('files.push({ fp:"key:" + t.fp'), 'Grand-test answer keys must be included in sync PDFs');
+assert.ok(html.includes('await addTestFiles(input, null, prior ? fp : null, true)'), 'Downloaded test + key PDFs must be paired');
+assert.ok(html.includes('NATIVE.cloudSync(DEV, mine, cloudCatalog())'), 'Cloud bridge must upload library assignment catalog');
+assert.ok(html.includes('emptyDriveRestore'), 'Fresh tablet must have Google Drive restore entry');
 console.log('PASS: scanner exports, HTML import, answer/explanation/PYQ, PDF vault, syntax, native sync');
