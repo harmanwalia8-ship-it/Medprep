@@ -324,7 +324,26 @@ class PdfVault(context: Context) {
                 val f = File(staging, path.substringAfter('/'))
                 check(f.length() == size && isPdf(f) && fileHash(f) == digest) { "Damaged PDF: $path" }
             }
-            check(discovered.size == files.length()) { "Unlisted archive entries" }
+            val htmlFiles = proposedHtml ?: JSONArray()
+            check(files.length() + htmlFiles.length() <= maxFiles) { "Too many source files" }
+            for (i in 0 until htmlFiles.length()) {
+                val record = htmlFiles.getJSONObject(i)
+                val fp = record.getString("fp")
+                val size = record.getLong("size")
+                val sha = record.getString("sha256")
+                check(Regex("^html:[a-f0-9]{8,80}$").matches(fp) &&
+                    size in 1..(512L * 1024 * 1024) &&
+                    Regex("^[a-f0-9]{64}$").matches(sha)) { "Invalid HTML source manifest" }
+                val path = "html/${hashText(fp)}.html"
+                check(discovered.contains(path)) { "Missing HTML QBank file" }
+                val source = File(staging, "h_${hashText(fp)}.html")
+                check(source.length() == size && fileHash(source) == sha) {
+                    "Damaged HTML QBank"
+                }
+            }
+            check(discovered.size == files.length() + htmlFiles.length()) {
+                "Unlisted archive entries"
+            }
             for (i in 0 until files.length()) {
                 val r = files.getJSONObject(i)
                 val fp = r.getString("fp")
@@ -338,12 +357,26 @@ class PdfVault(context: Context) {
                 promote(src, dest)
                 putRecord(fp, r.optString("name", "Restored.pdf"), dest.length(), r.getString("sha256"))
             }
+            if (htmlFiles.length() > 0) {
+                val store = htmlVault ?: error("This build cannot import HTML QBank source files")
+                for (i in 0 until htmlFiles.length()) {
+                    val row = htmlFiles.getJSONObject(i)
+                    val fp = row.getString("fp")
+                    val file = File(staging, "h_${hashText(fp)}.html")
+                    file.inputStream().use {
+                        check(store.cloudRestore(fp, row.optString("name","QBank.html"),
+                            row.getLong("size"), row.getString("sha256"), it)) {
+                            "Failed to restore HTML QBank source"
+                        }
+                    }
+                }
+            }
             if (progressEnvelope != null) {
                 val tmp = File(root, "restored-progress.tmp")
                 tmp.writeText(progressEnvelope, Charsets.UTF_8)
                 check(tmp.renameTo(pendingProgress)) { "Cannot stage restored progress" }
             }
-            return files.length()
+            return files.length() + htmlFiles.length()
         } finally { staging.deleteRecursively() }
     }
 
