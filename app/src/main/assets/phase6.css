@@ -381,3 +381,19 @@ body.mp-study-focus #v-quiz .mp-focus-toggle{background:var(--accent-soft);color
   #v-open>#emptyRestoreVault{grid-column:1;grid-row:6}
   #v-open>.example{grid-column:2;grid-row:2/span 5;position:sticky;top:35px}
 }
+
+/* Phase 6 visual audit: accessible tab contrast and genuinely empty dashboard. */
+.bankbtn[aria-selected="true"],
+.bankbtn[aria-selected="true"] b,
+.bankbtn[aria-selected="true"] span {
+  color:var(--ink)!important;
+}
+.bankbtn[aria-selected="true"] .bn{color:var(--muted)!important}
+.mp-hero[data-mp-empty="true"] .mp-hero-progress{display:none!important}
+.mp-cta[hidden]{display:none!important}
+#v-open .drop .file{font-family:var(--body);font-size:13px;letter-spacing:normal;line-height:1.6}
+@media(max-width:699px){
+ .mp-hero[data-mp-empty="true"]{padding:23px 20px}
+ .mp-hero[data-mp-empty="true"] h2{font-size:clamp(27px,7vw,32px)}
+ .mp-hero[data-mp-empty="true"] .mp-hero-actions{margin-top:17px}
+}
