@@ -23,7 +23,11 @@
   function mergeCollections(a,b) {
     var result={}, ids=new Set(Object.keys(a||{}).concat(Object.keys(b||{})));
     ids.forEach(function(id) {
-      var x=a&&a[id], y=b&&b[id], win=!x?y:!y?x:(y.t||0)>(x.t||0)?y:x;
+      var x=a&&a[id], y=b&&b[id];
+      // A membership edit must not overwrite a concurrent collection rename.
+      var xt=x ? (x.nameT||x.t||0) : 0, yt=y ? (y.nameT||y.t||0) : 0;
+      var win=!x?y:!y?x:yt>xt?y:xt>yt?x:
+        String(y.name||"")>String(x.name||"")?y:x;
       if(!win) return;
       var items={};
       [x,y].forEach(function(z){
@@ -34,8 +38,8 @@
         });
       });
       var gone=Math.max((x&&x.gone)||0,(y&&y.gone)||0);
-      result[id]={name:String(win.name||"Collection").slice(0,60),t:Math.max((x&&x.t)||0,(y&&y.t)||0),
-        gone:gone,items:items};
+      result[id]={name:String(win.name||"Collection").slice(0,60),nameT:Math.max(xt,yt),
+        t:Math.max((x&&x.t)||0,(y&&y.t)||0),gone:gone,items:items};
     });
     return result;
   }
