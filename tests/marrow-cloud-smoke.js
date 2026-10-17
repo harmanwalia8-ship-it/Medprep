@@ -17,7 +17,7 @@ const ctx={
  async askSubject(){prompted++;return "Medicine"},
  subj(id){return ctx.LIB.find(s=>s.fp===id)},
  uniqueSubject(x){return x+" (Marrow)"},
- setLoad(){},marrowFile(pred){
+ setLoad(){},cloudShow(){},marrowFile(pred){
    for(let s of ctx.LIB)for(let f of s.files||[])if(pred(f))return {s,f};
    return null;
  },
