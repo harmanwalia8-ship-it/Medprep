@@ -89,4 +89,36 @@ assert.equal(copy.textContent,'Copied');
 details.open=false;details.fire('toggle');
 assert.equal(copy.textContent,'Copy build details');
 new vm.Script(script,{filename:'phase9.js'});
+const os=require('node:os'),{spawnSync}=require('node:child_process');
+const check=path.join(root,'scripts/verify-apk-upgrade.sh');
+assert.ok(fs.existsSync(check),'Missing APK update compatibility tool');
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),'medprep-rc-gate-'));
+try {
+ const oldApk=path.join(temp,'old.apk'),newApk=path.join(temp,'new.apk');
+ fs.writeFileSync(oldApk,'old APK fixture');
+ fs.writeFileSync(newApk,'new APK fixture');
+ const aapt=path.join(temp,'mock-aapt'),signer=path.join(temp,'mock-apksigner');
+ fs.writeFileSync(aapt, [
+  '#!/bin/bash',
+  'if [[ "$3" == *old.apk ]]; then code=10802; app=app.qbankpractice;',
+  'else code=10900; app=app.qbankpractice; fi',
+  'if [[ "${MOCK_CASE:-}" == "wrong-package" && "$3" == *new.apk ]]; then app=app.qbankpractice.dev; fi',
+  'if [[ "${MOCK_CASE:-}" == "downgrade" && "$3" == *new.apk ]]; then code=10700; fi',
+  'echo "package: name=\x27$app\x27 versionCode=\x27$code\x27 versionName=\x271.9.0\x27"'
+ ].join('\n'),{mode:0o755});
+ fs.writeFileSync(signer, [
+  '#!/bin/bash',
+  'if [[ "${MOCK_CASE:-}" == "wrong-signer" && "$3" == *new.apk ]]; then sign=$(printf "b%.0s" {1..64});',
+  'else sign=$(printf "a%.0s" {1..64}); fi',
+  'echo "Signer #1 certificate SHA-256 digest: $sign"'
+ ].join('\n'),{mode:0o755});
+ for(const [scenario,success] of [['ok',true],['wrong-signer',false],['wrong-package',false],['downgrade',false]]) {
+  const result=spawnSync('bash',[check,oldApk,newApk],{
+   env:{...process.env,AAPT:aapt,APKSIGNER:signer,MOCK_CASE:scenario},encoding:'utf8'
+  });
+  assert.equal(result.status,success?0:1,
+    'Upgrade gate `'+scenario+'` behaved incorrectly: '+result.stdout+' '+result.stderr);
+ }
+} finally { fs.rmSync(temp,{recursive:true,force:true}); }
+
 console.log('PASS: Phase 9 version/update safety, manual signed RC gate, certificate pinning and opt-in Android build identity');
