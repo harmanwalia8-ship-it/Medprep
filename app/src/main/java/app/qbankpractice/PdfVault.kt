@@ -332,7 +332,7 @@ class PdfVault(context: Context) {
                 val size = record.getLong("size")
                 val sha = record.getString("sha256")
                 check(Regex("^html:[a-f0-9]{8,80}$").matches(fp) &&
-                    size in 1..(512L * 1024 * 1024) &&
+                    size in 1L..(512L * 1024 * 1024) &&
                     Regex("^[a-f0-9]{64}$").matches(sha)) { "Invalid HTML source manifest" }
                 val path = "html/${hashText(fp)}.html"
                 check(discovered.contains(path)) { "Missing HTML QBank file" }
