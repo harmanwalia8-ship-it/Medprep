@@ -38,3 +38,9 @@ Release upgrades must use the **original signing keystore**, its alias and passw
 - Phase 3: visually redesigned home, subject/library, exam and review screens; interactive empty states, accessible contrast and adaptive tablet layouts.
 - Phase 4: parsing regression tests, analytics, search, filters, review/schedule features, QA, signed releases.
 **Google Drive OAuth setup and signing are still required** before source-level cross-device synchronization can be verified on real phones or tablets. Drive appData originals are not end-to-end encrypted. See [`docs/GOOGLE_DRIVE_BETA.md`](docs/GOOGLE_DRIVE_BETA.md).
+
+## Phase 7 — study intelligence (development beta)
+
+A premium **Study insights** screen now reports seven-day graded answers, latest-answer weak lessons, spaced-repetition due dates and a revision launch button. Users can save questions by stable cross-device ID to named collections and practise those saved sets. The custom test builder supports **Recent NEET** and **AIIMS / INI-CET** question-tag filters when the original source provides those tags. The existing progress document moves to v3 with conflict-tolerant collection merging and deletion tombstones; older v2 backup imports are still recognized. All new analytics run locally and are only as complete as the recorded graded answers.
+
+Read [`docs/PHASE7_STUDY_QA.md`](docs/PHASE7_STUDY_QA.md) for test coverage and caveats. Android device-level verification and live phone/tablet Google Drive OAuth remain release blockers. No production signed APK is claimed.
