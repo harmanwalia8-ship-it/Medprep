@@ -26,6 +26,8 @@ jobs:
         run: node tests/scanner-smoke.js
       - name: Build independent debug APK
         run: gradle --no-daemon :app:assembleDebug
+      - name: Scan synthetic QBank PDF using bundled PDF.js
+        run: node tests/pdf-smoke.js
       - uses: actions/upload-artifact@v4
         with:
           name: Medprep-phase1-debug
