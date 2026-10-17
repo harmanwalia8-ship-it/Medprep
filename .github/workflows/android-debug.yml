@@ -23,6 +23,8 @@ jobs:
           gradle-version: '8.9'
       - name: Verify original QBank scanner and JS syntax
         run: node tests/scanner-smoke.js
+      - name: Verify Phase 6 UX and accessibility interactions
+        run: node tests/phase6-ui-smoke.js
       - name: Verify two-device offline progress merge
         run: node tests/cross-device-smoke.js
       - name: Verify Marrow chapter IDs across phone and tablet
