@@ -48,3 +48,9 @@ Read [`docs/PHASE7_STUDY_QA.md`](docs/PHASE7_STUDY_QA.md) for test coverage and 
 ## Phase 8 — backup and recovery hardening (development beta)
 
 Native PDF/HTML indexes use atomic persistence and fail visibly on corruption instead of interpreting a damaged catalog as empty. Manual ZIP backup refuses to omit missing/damaged PDF, HTML or answer-key sources. Device-only Drive removal choices are retained if a cloud restore is canceled or partially fails, and Settings now separates the **last confirmed cloud sync** from a live attempt. See [`docs/PHASE8_RECOVERY_QA.md`](docs/PHASE8_RECOVERY_QA.md) for the test and recovery checklist. A successful CI build does not constitute real Google OAuth or phone/tablet data-parity certification.
+
+## Phase 9 — private signed candidate and APK update readiness
+
+Development builds now use **1.9.0-rc1 (10900)** and display on-device package/version/certificate details behind a collapsed Settings panel. The debug build (`app.qbankpractice.dev`) is verified for package name, bundled assets and APK signature before upload. A separate, **manual** release-candidate workflow signs the production-package variant only when complete GitHub Actions keystore secrets and an approved signing SHA-256 are provided. An unsigned release APK is explicitly rejected, and `scripts/verify-apk-upgrade.sh` blocks mismatched certificates, package IDs and downgrades. All developer tests include `tests/phase9-release-smoke.js`.
+
+See [`docs/PHASE9_RELEASE_QA.md`](docs/PHASE9_RELEASE_QA.md) for signing secrets, Google OAuth SHA-1, phone/tablet acceptance tests and upgrade precautions. This remains a **private development beta**: no live OAuth or hardware-device certification has been claimed.
