@@ -32,6 +32,14 @@ A focused medical study workspace rather than a generic dashboard or a promotion
 - UI regression checks validate unique control IDs, styles for focus/reduced motion/tablet layouts, keyboard library search, true question-counter progress and focus-mode persistence.
 - Phase 5 Robolectric vault backup/restore/corruption tests remain mandatory. The released Robolectric 4.13 dependency is used; 4.13.2 was invalid and is replaced.
 
+## Headless visual QA (source preview, not physical-device QA)
+
+Rendered the actual APK's embedded HTML/CSS in Chromium at 393×852 (phone), 800×1280 (portrait tablet) and 1280×800 (landscape tablet). Also exercised the quiz layout at phone and landscape-tablet widths with synthetic question content. **No horizontal overflow** was observed, and the question progress bar reflected “3 / 10” on both simulated viewports. The large-tablet navigation rail rendered as a column.
+
+That inspection caught two issues that were corrected on the development branch: poor active-QBank-tab text contrast and duplicated statistics on the dashboard. The mobile layout now prioritizes the subject library above secondary practice tools. An empty study library no longer displays an irrelevant accuracy ring or disabled quick-practice control.
+
+This is **simulated-browser layout testing**, not verification of actual Android font scaling, TalkBack behavior, input from a real PDF, or device rotation. Those device acceptance tests below still apply.
+
 ## Manual device acceptance before merging
 
 1. **Empty installation**: verify import screen, file picker, PDF scan results and first-run restore actions. There should be no misleading pre-populated metrics.
