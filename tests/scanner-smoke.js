@@ -33,4 +33,17 @@ assert.equal(typeof TParse.probe,'function');
 assert.equal(typeof Marrow.sheetsOf,'function');
 assert.ok(html.includes('function mirrorVault()'),'Native PDF mirroring retained');
 assert.ok(html.includes('function syncNow()'),'Existing sync retained');
+// Phase 5: HTML imports can be restored on another device via an inert native vault
+// and must still use the original QImport parser, never evaluating imported scripts.
+const bridge=fs.readFileSync(path.join(__dirname,'../app/src/main/java/app/qbankpractice/MainActivity.kt'),'utf8');
+const htmlVault=fs.readFileSync(path.join(__dirname,'../app/src/main/java/app/qbankpractice/HtmlVault.kt'),'utf8');
+const drive=fs.readFileSync(path.join(__dirname,'../app/src/main/java/app/qbankpractice/DriveCloud.kt'),'utf8');
+for(const op of ['htmlHas','htmlBegin','htmlChunk','htmlFinish','htmlList','htmlUrl','htmlDelete'])
+  assert.ok(bridge.includes('fun '+op+'('),'Android bridge missing '+op);
+assert.ok(html.includes('await mirrorHtmlSource(fp, f)'),'Original HTML source is mirrored after import');
+assert.ok(html.includes('NATIVE.htmlUrl(original.fp)'),'Remote HTML gets imported through QImport');
+assert.ok(drive.includes('mp_html_'),'Drive should sync original HTML sources');
+assert.ok(htmlVault.includes('hashFile(partial) == checksum'),'Downloaded HTML integrity must be checked');
+assert.ok(htmlVault.includes('WebResourceResponse("application/octet-stream"'),'Never serve source HTML as executable same-origin page');
+
 console.log('PASS: scanner exports, HTML import, answer/explanation/PYQ, PDF vault, syntax, native sync');
