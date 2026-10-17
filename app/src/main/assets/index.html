@@ -918,6 +918,20 @@ b,strong{font-weight:700}
       </div>
       <p class="note vault-note">This portable backup contains original PDF documents and your study progress. Save it on Google Drive and restore it on your other device. This is a manual transfer, not automatic Drive sync. PDFs inside the ZIP are not encrypted.</p>
     </section>
+    <section class="setcard" id="cloudCard" aria-labelledby="cloudTitle">
+      <div class="vault-head"><span class="vault-icon" aria-hidden="true">☁</span><div>
+        <p class="eyebrow">Phone and tablet</p><h2 class="set-h" id="cloudTitle">Google Drive library sync</h2>
+      </div><span class="vault-live" id="cloudBadge">Beta</span></div>
+      <p class="note">Choose the <b>same Google account</b> on your phone and tablet. Sync uploads each original PDF once, downloads missing PDFs and merges progress, bookmarks and test attempts from both devices.</p>
+      <p class="vault-status" id="cloudStatus" role="status" aria-live="polite">No Google account connected. Your local study library remains available offline.</p>
+      <div class="vault-actions">
+        <button class="btn primary" id="cloudConnect" type="button">Connect Google Drive &amp; sync</button>
+        <label class="switch" style="align-self:center" for="cloudAuto">
+          <input type="checkbox" id="cloudAuto"><span class="sw" aria-hidden="true"></span><span>Automatic sync</span>
+        </label>
+      </div>
+      <p class="note vault-note">Cloud beta: PDFs are stored in your account's hidden Google Drive app-data folder and <strong>are not end-to-end encrypted</strong>. Study progress uses optional passphrase encryption from Sync and backup. Google Drive access requires Play services and a correctly configured Google OAuth project for the installed APK. Don't use this for confidential documents.</p>
+    </section>
     <section class="setcard synccard" id="syncCard" aria-labelledby="setSyncH">
       <h2 class="set-h" id="setSyncH">Sync and backup</h2>
       <div id="syncBody"></div>
@@ -7005,7 +7019,7 @@ if (typeof module !== "undefined") module.exports = TParse;
       var done = false, tm = null;
       function finish(r) { if (done) return; done = true; clearTimeout(tm); if (nativeWait[kind] === finish) delete nativeWait[kind]; res(r); }
       nativeWait[kind] = finish;
-      if (kind === "read" || kind === "write" || kind === "vaultbackup" || kind === "vaultrestore") tm = setTimeout(function () { finish({ ok: false, data: "timeout" }); }, (kind.indexOf("vault") === 0 ? 720000 : 90000));
+      if (kind === "read" || kind === "write" || kind === "vaultbackup" || kind === "vaultrestore" || kind === "cloud") tm = setTimeout(function () { finish({ ok: false, data: "timeout" }); }, (kind.indexOf("vault") === 0 ? 720000 : 90000));
       try { fn(); } catch (e) { finish({ ok: false, data: String(e && e.message || e) }); }
     });
   }
@@ -7601,6 +7615,99 @@ if (typeof module !== "undefined") module.exports = TParse;
   if ($("vaultRestore")) $("vaultRestore").addEventListener("click", function () { restoreVault().catch(function (e) { paintVault(e.message, true); }); });
   if ($("vaultRescan")) $("vaultRescan").addEventListener("click", function () { mirrorVault().catch(function (e) { paintVault(e.message, true); }); });
   if ($("emptyRestoreVault")) $("emptyRestoreVault").addEventListener("click", restoreVault);
+
+
+  /* ---------- Drive sync: per-device progress shards + content-addressed PDFs ---------- */
+  var cloudBusy = false, cloudDue = null;
+  var cloudAuto = (function(){try{return localStorage.getItem("medprep-cloud-auto") === "1";}catch(e){return false;}})();
+  function cloudStatus(s, error) {
+    var label = $("cloudStatus");
+    if (label) { label.textContent = s; label.style.color = error ? "#b33636" : ""; }
+  }
+  function cloudSchedule(ms) {
+    if (!cloudAuto || cloudBusy || !LIB.length && !TESTS.length) return;
+    clearTimeout(cloudDue);
+    cloudDue = setTimeout(function(){ cloudRun(false).catch(function(e){ console.error(e); }); }, ms || 60000);
+  }
+  async function cloudRun(interactive) {
+    if (cloudBusy) return;
+    if (!NATIVE || !NATIVE.cloudSync || !vaultAvailable()) {
+      cloudStatus("Cloud syncing requires the Android app. Your study data is safe on this device.", true); return;
+    }
+    cloudBusy = true;
+    var button = $("cloudConnect");
+    if (button) button.disabled = true;
+    try {
+      cloudStatus("Verifying saved PDFs before cloud upload…");
+      await mirrorVault();
+      var listed = vaultRefresh(), expected = vaultPdfs();
+      var missing = expected.filter(function(d){return !listed.some(function(x){return x.fp===d.fp && x.size===d.size;});});
+      if (missing.length) throw Error(missing.length + " imported PDF(s) could not be copied to the vault. Open Check vault and retry.");
+      cloudStatus("Connecting to Google Drive. Choose the same account on both devices…");
+      var mine = await packDoc(await myDoc(), syncPass());
+      var response = await nativeCall("cloud", function(){NATIVE.cloudSync(DEV, mine);});
+      if (!response.ok) throw Error(response.data || "Cloud sync failed");
+      var summary = JSON.parse(response.data);
+      var archive = vaultRefresh();
+      var imported = 0, failed = [];
+      for (var i = 0; i < archive.length; i++) {
+        var entry = archive[i];
+        if (subj(entry.fp) || marrowFile(function(f){return f.fp===entry.fp;}) || testOf(entry.fp)) continue;
+        cloudStatus("Restoring QBank PDF " + (i+1) + " of " + archive.length + "…");
+        try {
+          var downloaded = await fetch(NATIVE.vaultUrl(entry.fp));
+          if (!downloaded.ok) throw Error("Local PDF missing");
+          var file = new File([await downloaded.blob()], entry.name || "Restored-QBank.pdf", {type:"application/pdf"});
+          await addFiles([file]);
+          if (subj(entry.fp) || marrowFile(function(f){return f.fp===entry.fp;}) || testOf(entry.fp)) imported++;
+          else failed.push(entry.name || entry.fp);
+        } catch (e) { console.error(e); failed.push(entry.name || entry.fp); }
+      }
+      cloudStatus("Merging bookmarks, practice history and test attempts…");
+      var combined = await myDoc(), peers = summary.snapshots || [], errors = [];
+      for (var j = 0; j < peers.length; j++) {
+        try {
+          var remote = await unpackDoc(peers[j], syncPass());
+          combined = mergeDocs(combined, remote);
+        } catch (e) { errors.push(e.message || String(e)); }
+      }
+      if (errors.length) throw Error("PDF transfer finished, but " + errors.length + " study snapshot(s) could not be unlocked. Check your sync passphrase.");
+      applyDoc(combined);
+      await IDB.set("sync:base", combined);
+      await snapshot(combined);
+      // Upload the newly merged progress as this device's own shard, never replacing
+      // another phone/tablet's document. Subsequent devices then receive the union.
+      var mergedEnvelope = await packDoc(await myDoc(), syncPass());
+      var finish = await nativeCall("cloud", function(){NATIVE.cloudSync(DEV, mergedEnvelope);});
+      if (!finish.ok) throw Error("PDFs and progress restored, but final cloud upload failed: " + finish.data);
+      var date = new Date();
+      try {localStorage.setItem("medprep-cloud-last", String(date.getTime()));} catch(e){}
+      cloudStatus("Synced " + date.toLocaleString() + " · " + summary.uploaded + " PDF(s) uploaded · " +
+        summary.downloaded + " downloaded · " + imported + " reimported" +
+        (failed.length ? " · Couldn't scan: " + listJoin(failed) : "") +
+        " · " + peers.length + " other device snapshot(s) merged", !!failed.length);
+      if (LIB.length || TESTS.length) showLibrary();
+    } catch (error) {
+      console.error("Medprep Drive sync", error);
+      cloudStatus("Google Drive sync: " + (error.message || String(error)) + ". Your local library is unchanged.", true);
+    } finally {
+      cloudBusy = false;
+      if (button) button.disabled = false;
+      if (cloudAuto) cloudSchedule(15 * 60 * 1000);
+    }
+  }
+  if ($("cloudConnect")) $("cloudConnect").addEventListener("click", function(){cloudRun(true);});
+  if ($("cloudAuto")) {
+    $("cloudAuto").checked = cloudAuto;
+    $("cloudAuto").addEventListener("change",function(){
+      cloudAuto = !!this.checked;
+      try {localStorage.setItem("medprep-cloud-auto", cloudAuto ? "1":"0");}catch(e){}
+      if (cloudAuto) cloudRun(true); else clearTimeout(cloudDue);
+    });
+  }
+  // Connected users can sync periodically without interrupting offline practice.
+  document.addEventListener("visibilitychange", function(){if(!document.hidden) cloudSchedule(12000);});
+  setInterval(function(){cloudSchedule(5000);}, 15*60*1000);
 
   /* ---------- boot ---------- */
   (async function boot() {
