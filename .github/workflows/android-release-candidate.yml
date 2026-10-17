@@ -80,7 +80,7 @@ jobs:
             exit 1
           fi
           "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/apk-badging.txt"
-          grep -q "package: name='app.qbankpractice' versionCode='10900' versionName='1.9.0-rc1'" "$RUNNER_TEMP/apk-badging.txt"
+          grep -q "package: name='app.qbankpractice' versionCode='10901' versionName='1.9.0-rc2'" "$RUNNER_TEMP/apk-badging.txt"
           unzip -Z1 "$APK" > "$RUNNER_TEMP/apk-contents.txt"
           grep -Fxq 'assets/index.html' "$RUNNER_TEMP/apk-contents.txt"
           grep -Fxq 'assets/phase7-core.js' "$RUNNER_TEMP/apk-contents.txt"
@@ -90,14 +90,14 @@ jobs:
             echo '## Medprep release candidate verified'
             echo '- This is a private QA APK, not a production approval.'
             echo '- Package: `app.qbankpractice`'
-            echo '- Version: `1.9.0-rc1 (10900)`'
+            echo '- Version: `1.9.0-rc2 (10901)`'
             echo '- Signing cert SHA-256 matches the pinned secret.'
             echo '- Before **upgrading an existing installation**, compare the certificate with the installed original app; matching this repository secret alone is not enough.'
             echo '- [Android two-device release checklist](docs/PHASE9_RELEASE_QA.md)'
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: Medprep-1.9.0-rc1-private-signed
+          name: Medprep-1.9.0-rc2-private-signed
           path: app/build/outputs/apk/release/app-release.apk
           retention-days: 14
           if-no-files-found: error
