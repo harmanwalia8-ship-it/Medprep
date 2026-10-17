@@ -3909,14 +3909,22 @@ if (typeof module !== "undefined") module.exports = TParse;
   async function addMarrow(cands, ctl, into) {
     var guess = into && subj(into) ? subj(into).subject : guessSubject(cands);
     var hints = cands.map(function(c) { return cloudRestoreMarrowHints[c.id]; });
-    var agreed = hints.length && hints.every(function(h) { return h && h === hints[0]; });
-    var name = agreed ? hints[0] : await askSubject(cands, guess);
+    var agreed = hints.length && hints.every(function(h) { return h && h.subject && h.group &&
+      h.subject === hints[0].subject && h.group === hints[0].group; });
+    var name = agreed ? hints[0].subject : await askSubject(cands, guess);
     if (!name) return { added: [], skipped: [], failed: [], cancelled: true };
     name = name.replace(/\s+/g, " ").trim().slice(0, 40);
-    var s = marrowSubjects().filter(function (x) { return x.subject.toLowerCase() === name.toLowerCase(); })[0], fresh = !s;
-    if (fresh && LIB.some(function (x) { return x.kind !== "m" && x.subject.toLowerCase() === name.toLowerCase(); })) name = uniqueSubject(name, "Marrow");
-    if (fresh) s = { fp: "m:" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: "m", bank: "marrow", subject: name, files: [], name: "", size: 0, pages: 0, lessons: 0, added: Date.now() };
-    var nextI = s.files.reduce(function (m, f) { return Math.max(m, f.i); }, 0) + 1, added = 0, skipped = [], failed = [];
+    // Restoring an original Marrow group ID is essential. The question IDs may be
+    // stable by name, but lesson sessions and saved progress also refer to the group fp.
+    var group = agreed && /^m:[a-zA-Z0-9]{3,64}$/.test(hints[0].group) ? hints[0].group : null;
+    var s = group ? marrowSubjects().filter(function(x){return x.fp === group;})[0] : null;
+    if (!s && !group) s = marrowSubjects().filter(function(x){return x.subject.toLowerCase() === name.toLowerCase();})[0];
+    var fresh = !s;
+    if (fresh && LIB.some(function(x){return x.kind !== "m" && x.subject.toLowerCase() === name.toLowerCase();}))
+      name = uniqueSubject(name, "Marrow");
+    if (fresh) s = {fp:group || ("m:" + Date.now().toString(36) + Math.random().toString(36).slice(2,6)),
+      kind:"m",bank:"marrow",subject:name,files:[],name:"",size:0,pages:0,lessons:0,added:Date.now()};
+    var nextI = s.files.reduce(function(m,f){return Math.max(m,f.i);},0)+1, added = 0, skipped = [], failed = [];
     for (var k = 0; k < cands.length; k++) {
       var c = cands[k];
       setLoad(k / cands.length, "Saving " + (k + 1) + " of " + cands.length + " · " + c.f.name);
@@ -3924,7 +3932,16 @@ if (typeof module !== "undefined") module.exports = TParse;
       if (dup) { skipped.push(dup.s.subject + " · " + dup.f.title); continue; }
       var ok = await IDB.set("pdf:" + c.id, c.f);
       if (!ok) { failed.push(c.f.name + " (not enough storage space on this device)"); continue; }
-      s.files.push({ fp: c.id, name: c.f.name, size: c.f.size, pages: c.pages, title: c.title, n: c.n, i: nextI++ });
+      var hint = cloudRestoreMarrowHints[c.id];
+      var idx = nextI++;
+      if (hint && hint.group === s.fp && Number.isInteger(hint.i) && hint.i > 0 && hint.i <= 10000 &&
+          !s.files.some(function(f){return f.i === hint.i;})) {
+        idx = hint.i;
+        if (idx >= nextI) nextI = idx+1;
+      }
+      var number = hint && hint.group === s.fp && Number.isInteger(hint.n) ? hint.n : c.n;
+      var title = hint && hint.group === s.fp && typeof hint.title === "string" && hint.title.length <= 180 ? hint.title : c.title;
+      s.files.push({ fp:c.id,name:c.f.name,size:c.f.size,pages:c.pages,title:title,n:number,i:idx });
       added++;
     }
     if (s.files.length) {
@@ -7779,10 +7796,11 @@ if (typeof module !== "undefined") module.exports = TParse;
               cloudRestoreSubjectHints[g.fp] = {subject:g.subject,bank:g.bank};
             return;
           }
-          if(!g.subject || !Array.isArray(g.files)) return;
+          if(!g.subject || !Array.isArray(g.files) || !/^m:[a-zA-Z0-9]{3,64}$/.test(g.fp)) return;
           g.files.forEach(function(f){
-            if (typeof f.fp === "string" && f.fp.length <= 120 &&
-                !cloudRestoreMarrowHints[f.fp]) cloudRestoreMarrowHints[f.fp] = String(g.subject).slice(0,40);
+            if (typeof f.fp === "string" && f.fp.length <= 120 && !cloudRestoreMarrowHints[f.fp])
+              cloudRestoreMarrowHints[f.fp] = {group:g.fp,subject:String(g.subject).slice(0,40),
+                i:f.i,n:f.n,title:f.title};
           });
         });
       });
