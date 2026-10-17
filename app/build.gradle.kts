@@ -44,8 +44,8 @@ android {
         minSdk = 26
         targetSdk = 34
         // Must increase monotonically for Android installs to update safely.
-        versionCode = 10900
-        versionName = "1.9.0-rc1"
+        versionCode = 10901
+        versionName = "1.9.0-rc2"
     }
     signingConfigs {
         if (mpReleaseConfigured) {
