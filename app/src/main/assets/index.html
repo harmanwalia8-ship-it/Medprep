@@ -7738,9 +7738,10 @@ if (typeof module !== "undefined") module.exports = TParse;
     }
     if ($("vaultCard")) $("vaultCard").hidden = false;
     if ($("emptyRestoreVault")) $("emptyRestoreVault").hidden = false;
-    var files = [];
-    try { files = JSON.parse(NATIVE.vaultList()).files || []; } catch (e) { paintVault("Couldn't read local PDF vault", true); }
-    if (!vaultBusy) {
+    var files = [], readable = true;
+    try { files = JSON.parse(NATIVE.vaultList()).files || []; }
+    catch (e) { readable = false; paintVault("Cannot read document index; existing source files were not erased. Reimport or restore from a verified backup.", true); }
+    if (!vaultBusy && readable) {
       var size = files.reduce(function (sum, f) { return sum + (f.size || 0); }, 0);
       var html=htmlVaultRecords(),htmlSize=html.reduce(function(sum,f){return sum+(f.size||0);},0);
       paintVault(files.length+" PDFs · "+html.length+" HTML QBanks · "+fmtMB(size+htmlSize)+" backed up on this device");
@@ -7791,9 +7792,20 @@ if (typeof module !== "undefined") module.exports = TParse;
   async function backupVault() {
     if (!vaultAvailable() || vaultBusy) return;
     await mirrorVault();
-    var saved = vaultRefresh();
-    if (!saved.length && !htmlVaultRecords().length) { paintVault("No documents yet. Import a PDF or HTML QBank first.", true); return; }
-    paintVault("Preparing study progress and your offline library…");
+    var saved = vaultRefresh(), htmlSaved = htmlVaultRecords(), expected = vaultPdfs();
+    var missing = expected.filter(function(doc){
+      return !saved.some(function(row){return row.fp===doc.fp && row.size===doc.size;}) ||
+        !NATIVE.vaultHas(doc.fp, doc.size);
+    });
+    var missingHtml = LIB.filter(function(x){return x.kind==="html" &&
+      !htmlSaved.some(function(h){return h.fp===x.fp && h.size===x.size;});});
+    if (missing.length || missingHtml.length) {
+      paintVault("Backup stopped: "+missing.length+" PDF(s) or answer key(s), and "+
+        missingHtml.length+" HTML source(s) are missing or damaged. Reimport the source, then check the vault.",true);
+      return;
+    }
+    if (!saved.length && !htmlSaved.length) { paintVault("No documents yet. Import a PDF or HTML QBank first.", true); return; }
+    paintVault("Preparing verified source files and study progress…");
     var progressEnvelope = await packDoc(await myDoc(), syncPass());
     paintVault("Choose Google Drive or another folder for your portable backup.");
     var result = await nativeCall("vaultbackup", function () { NATIVE.vaultBackup(progressEnvelope); });
