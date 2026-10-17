@@ -6828,8 +6828,8 @@ if (typeof module !== "undefined") module.exports = TParse;
      Drive, say) and merge it whenever they sync: of two versions of a thing the newer wins, and the answers
      from every device add up. The PDFs never go in it. The last merged document is kept on the device too,
      so progress for a subject that isn't added here yet is carried along, not dropped. */
-  var DOC_V = 2;
-  function emptyDoc() { return { medprep: DOC_V, at: 0, by: "", dev: {}, led: {}, les: {}, bm: {}, att: {}, nb: {}, pre: {}, set: null, prot: null }; }
+  var DOC_V = 3;
+  function emptyDoc() { return { medprep: DOC_V, at: 0, by: "", dev: {}, led: {}, les: {}, bm: {}, att: {}, nb: {}, pre: {}, col: {}, set: null, prot: null }; }
   function syncState() { var y = store.sync || (store.sync = {}); return y; }
   function deviceName() {
     var kind = Math.min(screen.width || 0, screen.height || 0) >= 600 ? "Tablet" : "Phone", model = "";
@@ -6895,6 +6895,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     var ps = presetsStore(), pg = store.presetGone || {};
     Object.keys(ps).forEach(function (id) { D.pre[id] = { t: ps[id].t || 1, on: 1, x: ps[id] }; });
     Object.keys(pg).forEach(function (id) { if (!D.pre[id] || D.pre[id].t < pg[id]) D.pre[id] = { t: pg[id], on: 0 }; });
+    D.col = JSON.parse(JSON.stringify(store.p7Collections || {}));
     var g = gtStore();
     Object.keys(g.active).forEach(function (fp) { var a = g.active[fp]; if (a && a.id) D.att[a.id] = { t: attT(a), a: a }; });
     g.done.forEach(function (a) { if (a && a.id) D.att[a.id] = { t: attT(a), a: a }; });
@@ -6935,6 +6936,7 @@ if (typeof module !== "undefined") module.exports = TParse;
           M[k][id] = newer;
         });
       });
+      M.col = MedprepStudy.mergeCollections(M.col, D.col || {});
       if (D.set && (!M.set || (D.set.t || 0) > (M.set.t || 0))) M.set = D.set;
       if (D.prot && (!M.prot || (D.prot.t || 0) > (M.prot.t || 0))) M.prot = D.prot;
     });
@@ -6950,6 +6952,7 @@ if (typeof module !== "undefined") module.exports = TParse;
       mix("L" + d + ":" + D.led[d].length + ":" + (D.led[d].length ? D.led[d][D.led[d].length - 1].t : 0) + ":" + u);
     });
     ["les", "bm", "att", "nb", "pre"].forEach(function (k) { Object.keys(D[k] || {}).forEach(function (id) { var e = D[k][id]; mix(k + id + ":" + (e.t || 0) + (k === "les" && e.s ? ":" + Object.keys(e.s.ans || {}).length : "")); }); });
+    Object.keys(D.col || {}).forEach(function(id){mix("C" + id + ":" + JSON.stringify(D.col[id]));});
     if (D.set) mix("S" + (D.set.t || 0));
     if (D.prot) mix("P" + (D.prot.t || 0) + D.prot.on);
     Object.keys(D.dev || {}).forEach(function (d) { mix("D" + d + (D.dev[d].name || "")); });
@@ -6961,7 +6964,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     Object.keys(D.bm || {}).forEach(function (id) { if (D.bm[id].on) bms++; });
     Object.keys(D.nb || {}).forEach(function (id) { if (D.nb[id].on) nbs++; });
     Object.keys(D.att || {}).forEach(function (id) { atts++; if (D.att[id].a && D.att[id].a.sub) done++; });
-    return { answers: answers, bookmarks: bms, attempts: atts, tests: done, notebook: nbs, lessons: Object.keys(D.les || {}).length };
+    return { answers: answers, bookmarks: bms, attempts: atts, tests: done, notebook: nbs, lessons: Object.keys(D.les || {}).length, collections: Object.keys(D.col || {}).filter(function(k){return !D.col[k].gone;}).length };
   }
   function screenBusy(fp, i) { return current && !$("v-quiz").hidden && current.mode === "lesson" && current.fp === fp && current.i === i; }
 
@@ -6980,6 +6983,8 @@ if (typeof module !== "undefined") module.exports = TParse;
         }
       });
     });
+    var mergedCollections = MedprepStudy.mergeCollections(store.p7Collections || {}, M.col || {});
+    if (JSON.stringify(mergedCollections) !== JSON.stringify(store.p7Collections || {})) { store.p7Collections = mergedCollections; changed = true; }
     var nb = nbStore(), nbg = store.nbGone || (store.nbGone = {});
     Object.keys(M.nb || {}).forEach(function (id) {
       var x = M.nb[id];
@@ -7204,7 +7209,7 @@ if (typeof module !== "undefined") module.exports = TParse;
   /* snapshots: the whole document once a day (the first sync or start of the day), the last 14 days kept */
   async function snapshot(M, label) {
     var c = docCounts(M);
-    if (!c.answers && !c.lessons && !c.bookmarks && !c.attempts) return;
+    if (!c.answers && !c.lessons && !c.bookmarks && !c.attempts && !c.collections) return;
     var k = label ? "snap:" + dayOf(Date.now()) + ":" + label + Date.now().toString(36) : "snap:" + dayOf(Date.now());
     if (!label && (await IDB.get(k))) return;
     await IDB.set(k, { at: Date.now(), label: label || "", doc: M });
@@ -7417,6 +7422,76 @@ if (typeof module !== "undefined") module.exports = TParse;
   });
 
   /* ---------- events ---------- */
+
+  /* Phase 7 bridge: views and new collections reuse the original offline study engine. */
+  var p7Tick = 0;
+  function p7stamp() { return p7Tick = Math.max(Date.now(), p7Tick + 1); }
+  function p7Collection(id) { return (store.p7Collections || {})[id]; }
+  function p7Save() {
+    saveStore();
+    syncSoon(5000);
+    if (window.MedprepPhase7Screen) window.MedprepPhase7Screen.refresh();
+  }
+  window.MedprepPhase7API = {
+    show: function() { current = null; show("v-insights"); },
+    home: function() { showLibrary(); window.scrollTo(0, 0); },
+    events: function() { var out=[]; LEDGER.forEach(function(list){ list.forEach(function(e){ out.push(e); }); }); return out; },
+    dueInfo: function(st, now) { return reviseInfo(st, now); },
+    availableStats: function() {
+      var map=localLessons(), out=[];
+      qStats().forEach(function(st,id){ if(qidKey(id,map)) out.push(st); });
+      return out;
+    },
+    topicLabel: function(id) {
+      var map=localLessons(), lk=map[id.replace(/-([^-]+)$/, "|$1")], k=lk ? lk.fp + "|" + lk.i + "|1" : null;
+      if (!k) { k=qidKey(id+"-1",map); }
+      if(!k) return null;
+      var p=splitFull(k), lesson=lessonEntry(p.fp,p.i);
+      return isTfp(p.fp) ? ((testOf(p.fp)||{}).title || "Grand test") : subjName(p.fp) + (lesson ? " · " + lesson.title : "");
+    },
+    currentQuestion: function() {
+      if (!current || $("v-quiz").hidden) return null;
+      var se=sess();
+      return se && se.view==="quiz" && se.order && se.order[se.idx]!=null ? qidOf(se.order[se.idx]) : null;
+    },
+    localKey: function(id) { return qidKey(id, localLessons()); },
+    collections: function() { return store.p7Collections || (store.p7Collections={}); },
+    create: function(name) {
+      name=String(name||"").trim().slice(0,60);
+      if(!name)return null;
+      var id="col-"+DEV+"-"+p7stamp().toString(36);
+      this.collections()[id]={name:name,t:p7stamp(),gone:0,items:{}};
+      p7Save(); return id;
+    },
+    rename: function(id,name) {
+      var c=p7Collection(id); name=String(name||"").trim().slice(0,60);
+      if(!c || c.gone || !name)return false;
+      c.name=name;c.t=p7stamp();p7Save();return true;
+    },
+    deleteCollection: function(id) {
+      var c=p7Collection(id);if(!c || c.gone)return;
+      c.t=p7stamp();c.gone=c.t;p7Save();
+    },
+    toggle: function(id,q,on) {
+      var c=p7Collection(id);if(!c || c.gone || !q)return;
+      c.items=c.items||{};c.items[q]={t:p7stamp(),on:!!on};c.t=p7stamp();p7Save();
+    },
+    startDue: function(n) {
+      var due=revisionList(null).slice(0,n||20);
+      if(due.length)startSet("p7",due.map(function(x){return x.key;}),{
+        why:due.reduce(function(map,x){map[x.key]=x.why;return map;},{})
+      });
+    },
+    startCollection: function(id) {
+      var c=p7Collection(id);if(!c || c.gone)return;
+      var seen={},where=localLessons();
+      var keys=Object.keys(c.items||{}).filter(function(q){return c.items[q].on;})
+        .map(function(q){return qidKey(q,where);})
+        .filter(function(k){if(!k || seen[k])return false;seen[k]=true;return true;});
+      if(keys.length)startSet("p7",keys,{title:c.name});
+    }
+  };
+
   document.addEventListener("click", function (e) {
     var t = e.target.closest("button");
     if (!t || t.closest("#lbStage")) return;
