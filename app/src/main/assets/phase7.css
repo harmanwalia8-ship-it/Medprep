@@ -1,0 +1,45 @@
+/* Phase 7 — subtle, responsive study intelligence; respects Phase 6 palettes */
+#v-insights{max-width:1080px;margin:0 auto;padding-bottom:95px}
+.mp7-heading{margin:14px 0 22px}.mp7-heading p{margin-top:6px}
+.mp7-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
+.mp7-metric{padding:19px 17px;border:1px solid var(--line);border-radius:18px;background:var(--surface,#fff);min-width:0}
+.mp7-metric b{display:block;font-size:clamp(25px,3vw,37px);font-variant-numeric:tabular-nums;letter-spacing:-.04em;color:var(--ink)}
+.mp7-metric span{font-size:12px;color:var(--muted);line-height:1.5}
+.mp7-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:15px;align-items:start}
+.mp7-panel{min-width:0;padding:22px;border:1px solid var(--line);background:var(--surface,#fff);border-radius:21px;margin:0 0 15px}
+.mp7-panel h2{font-size:18px;letter-spacing:-.02em;margin:0 0 12px;color:var(--ink)}
+.mp7-panel .note{line-height:1.6}
+.mp7-trend{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:9px;height:184px;align-items:end;margin-top:18px}
+.mp7-bar{display:flex;align-items:center;flex-direction:column;gap:5px;min-width:0;font-variant-numeric:tabular-nums}
+.mp7-bar-track{height:125px;width:min(100%,29px);border-radius:7px;background:color-mix(in srgb,var(--ink) 6%,transparent);position:relative;overflow:hidden}
+.mp7-bar-track i{display:block;position:absolute;bottom:0;width:100%;height:var(--mp7-h);background:var(--accent,#246754);border-radius:7px 7px 0 0}
+.mp7-bar small,.mp7-bar b{font-size:11px;color:var(--muted);font-weight:500}
+.mp7-forecast{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:16px}
+.mp7-forecast-day{text-align:center;border-radius:12px;background:color-mix(in srgb,var(--ink) 4%,transparent);padding:12px 4px;min-width:0}
+.mp7-forecast-day b{display:block;font-size:19px;color:var(--ink)}
+.mp7-forecast-day span{display:block;font-size:10px;color:var(--muted);margin-top:5px}
+.mp7-topic{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.mp7-topic:last-child{border:0}.mp7-topic div:first-child{min-width:0}.mp7-topic b{display:block;color:var(--ink);font-size:14px}
+.mp7-topic span{display:block;font-size:12px;color:var(--muted);margin-top:4px}
+.mp7-pct{font-size:17px;font-weight:700;color:var(--accent,var(--ink));font-variant-numeric:tabular-nums}
+.mp7-new{display:flex;gap:9px;margin-bottom:13px}.mp7-new input{flex:1;min-width:0}
+.mp7-collection{border-top:1px solid var(--line);padding:15px 0}
+.mp7-collection-title{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.mp7-collection-title b{color:var(--ink)}.mp7-collection-title span{color:var(--muted);font-size:12px}
+.mp7-collection-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:10px 0}
+.mp7-items{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.mp7-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:color-mix(in srgb,var(--ink) 5%,transparent);font-size:11px;overflow-wrap:anywhere}
+.mp7-item button{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:20px;line-height:1;padding:2px}
+.mp7-edit{display:flex;gap:9px}
+.mp7-picker{position:fixed;inset:0;z-index:2200;background:#0009;display:flex;align-items:center;justify-content:center;padding:15px}
+.mp7-picker[hidden]{display:none!important}
+.mp7-dialog{width:min(100%,450px);max-height:85vh;overflow:auto;background:var(--surface,#fff);color:var(--ink);border:1px solid var(--line);border-radius:24px;padding:22px;box-shadow:0 25px 90px #0003}
+.mp7-dialog-head{display:flex;justify-content:space-between;align-items:start;gap:12px}.mp7-dialog-head h2{margin:0 0 5px;font-size:22px}
+.mp7-choice{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);padding:15px 4px;color:var(--ink);cursor:pointer}
+.mp7-choice b{font-size:12px;color:var(--accent,var(--ink))}
+.mp7-choice:focus-visible,.mp7-item button:focus-visible{outline:3px solid var(--accent,var(--ink));outline-offset:3px}
+#mp7CollectionSave{display:flex;align-items:center;justify-content:center;gap:5px;padding:8px 11px;margin-left:auto;white-space:nowrap}
+#mp7CollectionSave svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8}
+@media(max-width:780px){.mp7-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mp7-two{grid-template-columns:1fr}.mp7-panel{padding:18px}}
+@media(max-width:410px){.mp7-forecast-day{padding:9px 2px}.mp7-forecast-day span{font-size:9px}.mp7-new{flex-wrap:wrap}.mp7-new input{width:100%;flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){.mp7-picker,.mp7-dialog{transition:none!important;animation:none!important}}
