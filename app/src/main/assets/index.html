@@ -909,21 +909,21 @@ b,strong{font-weight:700}
     <div><p class="eyebrow">Medprep</p><h1 class="h1">Settings</h1></div>
     <div class="setcols">
     <section class="setcard vaultcard" id="vaultCard" aria-labelledby="vaultTitle">
-      <div class="vault-head"><span class="vault-icon" aria-hidden="true">▤</span><div><p class="eyebrow">Offline library</p><h2 class="set-h" id="vaultTitle">Your PDF vault</h2></div><span class="vault-live" id="vaultBadge">On device</span></div>
-      <p class="note">Your imported QBank PDFs are copied into private Android storage and remain available offline. Original scanning and questions are unchanged.</p>
+      <div class="vault-head"><span class="vault-icon" aria-hidden="true">▤</span><div><p class="eyebrow">Offline library</p><h2 class="set-h" id="vaultTitle">Your document vault</h2></div><span class="vault-live" id="vaultBadge">On device</span></div>
+      <p class="note">Your original QBank PDFs and HTML source files are saved inside private Android storage. You can study offline without reimporting them.</p>
       <p class="vault-status" id="vaultStatus" role="status" aria-live="polite">Checking saved documents…</p>
       <div class="vault-actions">
         <button class="btn primary" id="vaultBackup" type="button">Back up library + progress</button>
         <button class="btn" id="vaultRestore" type="button">Restore on another device</button>
         <button class="btn" id="vaultRescan" type="button">Check vault</button>
       </div>
-      <p class="note vault-note">This portable backup contains original PDF documents and your study progress. Save it on Google Drive and restore it on your other device. This is a manual transfer, not automatic Drive sync. PDFs inside the ZIP are not encrypted.</p>
+      <p class="note vault-note">Your portable ZIP contains original PDFs, HTML QBanks, grand-test answer keys and study progress. Save it on Google Drive and restore it on your other device. The document files in this ZIP are not encrypted.</p>
     </section>
     <section class="setcard" id="cloudCard" aria-labelledby="cloudTitle">
       <div class="vault-head"><span class="vault-icon" aria-hidden="true">☁</span><div>
         <p class="eyebrow">Phone and tablet</p><h2 class="set-h" id="cloudTitle">Google Drive library sync</h2>
       </div><span class="vault-live" id="cloudBadge">Beta</span></div>
-      <p class="note">Choose the <b>same Google account</b> on your phone and tablet. Sync uploads each original PDF once, downloads missing PDFs and merges progress, bookmarks and test attempts from both devices.</p>
+      <p class="note">Choose the <b>same Google account</b> on your phone and tablet. Syncs PDFs, HTML QBanks, grand-test materials, bookmarks, test results and practice history while retaining offline access.</p>
       <p class="vault-status" id="cloudStatus" role="status" aria-live="polite">No Google account connected. Your local study library remains available offline.</p>
       <div class="vault-actions">
         <button class="btn primary" id="cloudConnect" type="button">Connect Google Drive &amp; sync</button>
@@ -7616,7 +7616,8 @@ if (typeof module !== "undefined") module.exports = TParse;
     try { files = JSON.parse(NATIVE.vaultList()).files || []; } catch (e) { paintVault("Couldn't read local PDF vault", true); }
     if (!vaultBusy) {
       var size = files.reduce(function (sum, f) { return sum + (f.size || 0); }, 0);
-      paintVault(files.length + " " + (files.length === 1 ? "PDF" : "PDFs") + " · " + fmtMB(size) + " mirrored on this device");
+      var html=htmlVaultRecords(),htmlSize=html.reduce(function(sum,f){return sum+(f.size||0);},0);
+      paintVault(files.length+" PDFs · "+html.length+" HTML QBanks · "+fmtMB(size+htmlSize)+" backed up on this device");
     }
     return files;
   }
@@ -7665,7 +7666,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     if (!vaultAvailable() || vaultBusy) return;
     await mirrorVault();
     var saved = vaultRefresh();
-    if (!saved.length) { paintVault("No PDFs yet. Import a QBank document first.", true); return; }
+    if (!saved.length && !htmlVaultRecords().length) { paintVault("No documents yet. Import a PDF or HTML QBank first.", true); return; }
     paintVault("Preparing study progress and your offline library…");
     var progressEnvelope = await packDoc(await myDoc(), syncPass());
     paintVault("Choose Google Drive or another folder for your portable backup.");
