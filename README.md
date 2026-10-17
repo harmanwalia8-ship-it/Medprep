@@ -1,4 +1,4 @@
-# Medprep — Android source (phase 1)
+# Medprep — Android source (Phases 1–2 preview)
 
 This is the beginning of the Android source project reconstructed from the user's Medprep **v1.8.1** APK. Only **`harmanwalia8-ship-it/Medprep`** is the target repository. `Medpreptests` is not part of this project.
 
@@ -19,13 +19,13 @@ Release upgrades must use the **original signing keystore**, its alias and passw
 
 ## Caveats
 
-- The current app retains original PDFs in IndexedDB on this device. Its existing sync file covers **progress only**, not PDFs.
-- **Drive PDF-backup, restore and native PDF vault are next-phase work**, not implemented by this migration shell.
+- Original PDF blobs remain in IndexedDB and are **mirrored** to native app-private storage. The new Settings → **Your PDF vault** card exports/imports PDFs as a SHA-256-verified ZIP through Android Storage Access Framework, including Google Drive if offered in the picker. Existing progress sync is separate. This initially uses approximately twice the PDF storage space. ZIP archives are **unencrypted**, so do not share them publicly.
+- **Native PDF vault and manual PDF ZIP export/restore are now implemented on the development branch**, but require phone-side import and restore testing. They are not automatic Drive OAuth sync. Progress backups remain separate.
 - Imported PDF analysis must be regression-tested across real Marrow, Prepladder, HTML QBank, answer-key and GT files, especially after any UI or parser refactor.
-- No APK has been produced here because Android SDK/Gradle toolchain is not installed in the execution environment.
+- GitHub Actions has successfully compiled the independent development APK. Download it from the latest successful run under **Actions → Android debug build → Artifacts**. It installs as `app.qbankpractice.dev`, alongside the original app, and will not see the original app data.
 
 ## Next phases
 
-- Phase 2: native PDF vault, migration with checksums, archive-based Google Drive backup and verified restore, with separate delete-local versus delete-everywhere options.
+- Phase 2 follow-up: device testing, PDF storage consolidation, auto Drive sync, encryption, independent local/cloud deletion and error resilience.
 - Phase 3: visually redesigned home, subject/library, exam and review screens; interactive empty states, accessible contrast and adaptive tablet layouts.
 - Phase 4: parsing regression tests, analytics, search, filters, review/schedule features, QA, signed releases.
