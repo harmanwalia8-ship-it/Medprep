@@ -886,11 +886,11 @@ b,strong{font-weight:700}
       <p class="note">Your imported QBank PDFs are copied into private Android storage and remain available offline. Original scanning and questions are unchanged.</p>
       <p class="vault-status" id="vaultStatus" role="status" aria-live="polite">Checking saved documents…</p>
       <div class="vault-actions">
-        <button class="btn primary" id="vaultBackup" type="button">Back up PDFs</button>
-        <button class="btn" id="vaultRestore" type="button">Restore PDFs</button>
+        <button class="btn primary" id="vaultBackup" type="button">Back up library + progress</button>
+        <button class="btn" id="vaultRestore" type="button">Restore on another device</button>
         <button class="btn" id="vaultRescan" type="button">Check vault</button>
       </div>
-      <p class="note vault-note">Choose Google Drive in Android's file picker to keep an external ZIP copy. PDF archives and question-progress backup are currently separate. The PDF archive is not encrypted.</p>
+      <p class="note vault-note">This portable backup contains original PDF documents and your study progress. Save it on Google Drive and restore it on your other device. This is a manual transfer, not automatic Drive sync. PDFs inside the ZIP are not encrypted.</p>
     </section>
     <section class="setcard synccard" id="syncCard" aria-labelledby="setSyncH">
       <h2 class="set-h" id="setSyncH">Sync and backup</h2>
@@ -7527,14 +7527,16 @@ if (typeof module !== "undefined") module.exports = TParse;
     await mirrorVault();
     var saved = vaultRefresh();
     if (!saved.length) { paintVault("No PDFs yet. Import a QBank document first.", true); return; }
-    paintVault("Choose Google Drive or another folder for your PDF ZIP archive.");
-    var result = await nativeCall("vaultbackup", function () { NATIVE.vaultBackup(); });
+    paintVault("Preparing study progress and your offline library…");
+    var progressEnvelope = await packDoc(await myDoc(), syncPass());
+    paintVault("Choose Google Drive or another folder for your portable backup.");
+    var result = await nativeCall("vaultbackup", function () { NATIVE.vaultBackup(progressEnvelope); });
     if (!result.ok) { if (result.data !== "cancelled") paintVault("Backup failed: " + result.data, true); else vaultRefresh(); return; }
     paintVault(result.data + " · backup saved to your chosen location.");
   }
   async function restoreVault() {
     if (!vaultAvailable() || vaultBusy) return;
-    paintVault("Choose Medprep-PDF-Vault.zip from your device or Google Drive.");
+    paintVault("Choose Medprep-Library-Backup.zip from your device or Google Drive.");
     var result = await nativeCall("vaultrestore", function () { NATIVE.vaultRestore(); });
     if (!result.ok) { if (result.data !== "cancelled") paintVault("Restore failed: " + result.data, true); else vaultRefresh(); return; }
     var archive = vaultRefresh();
@@ -7551,7 +7553,21 @@ if (typeof module !== "undefined") module.exports = TParse;
       } catch (error) { console.error(error); failed.push(e.name); }
     }
     vaultRefresh();
-    paintVault(failed.length ? "Restore finished, but " + listJoin(failed) + " couldn't be imported." : result.data + " · " + restored + " re-imported into QBank", !!failed.length);
+    var progressResult = "", progressIssue = "";
+    try {
+      var envelope = NATIVE.vaultTakeProgress && NATIVE.vaultTakeProgress();
+      if (envelope) {
+        var incoming = await unpackDoc(envelope, syncPass());
+        var combined = mergeDocs(await myDoc(), incoming);
+        applyDoc(combined);
+        await IDB.set("sync:base", combined);
+        progressResult = " · Bookmarks and study progress restored";
+      } else progressResult = " · No progress snapshot included";
+    } catch (err) {
+      console.error("Progress restore failed", err);
+      progressIssue = " · Progress restore failed: " + (err.message || err);
+    }
+    paintVault(failed.length ? "Restore finished, but " + listJoin(failed) + " couldn't be imported." + progressResult + progressIssue : result.data + " · " + restored + " re-imported into QBank" + progressResult + progressIssue, !!(failed.length || progressIssue));
     if (LIB.length || TESTS.length) { showLibrary(); startSync(); }
   }
   if ($("vaultBackup")) $("vaultBackup").addEventListener("click", function () { backupVault().catch(function (e) { paintVault(e.message, true); }); });
