@@ -205,7 +205,10 @@ class PdfVault(context: Context) {
             val obj = current.optJSONObject(i) ?: continue
             val fp = obj.optString("fp")
             val size = obj.optLong("size")
-            if (safeFp(fp) && has(fp, size) && isPdf(target(fp))) valid.put(obj)
+            check(safeFp(fp) && has(fp, size) && isPdf(target(fp))) {
+                "Cannot back up an unavailable or damaged PDF: " + obj.optString("name")
+            }
+            valid.put(obj)
         }
         val htmlValid = JSONArray()
         if (htmlVault != null) {
@@ -214,7 +217,10 @@ class PdfVault(context: Context) {
                 val obj = htmlRows.optJSONObject(i) ?: continue
                 val fp = obj.optString("fp")
                 val checksum = obj.optString("sha256")
-                if (htmlVault.cloudFile(fp, checksum) != null) htmlValid.put(obj)
+                check(htmlVault.cloudFile(fp, checksum) != null) {
+                    "Cannot back up an unavailable or damaged HTML QBank: " + obj.optString("name")
+                }
+                htmlValid.put(obj)
             }
         }
         check(valid.length() + htmlValid.length() <= maxFiles) { "Too many backup files" }
