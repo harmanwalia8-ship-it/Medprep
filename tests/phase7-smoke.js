@@ -18,7 +18,7 @@ assert.ok(css.includes('@media(max-width:780px)'),'Responsive insights');
 assert.ok(css.includes(':focus-visible'),'Keyboard-accessible collection buttons');
 assert.ok(html.includes('MedprepStudy.tagIndex(usable)'),'Original QBank indexing includes PYQ tags');
 assert.ok(html.includes('QIDX[j.fp] && QIDX[j.fp].lessons[j.i]'),'Custom PYQ index retrieval preserved');
-assert.ok(html.includes('tagNs[d.pyqTag]'),'Selection based on stable original PYQ metadata');
+assert.ok(html.includes('(L.tagNs || {})[d.pyqTag]'),'Selection based on stable original PYQ metadata');
 assert.ok(html.includes('window.MedprepPhase7API ='),'Study engine must be wired to insights UI');
 assert.ok(html.includes('var DOC_V = 3;'),'Progress format version bumped for portable collections');
 const tags=core.tagIndex([
