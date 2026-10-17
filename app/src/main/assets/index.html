@@ -7794,8 +7794,9 @@ if (typeof module !== "undefined") module.exports = TParse;
     await mirrorVault();
     var saved = vaultRefresh(), htmlSaved = htmlVaultRecords(), expected = vaultPdfs();
     var missing = expected.filter(function(doc){
-      return !saved.some(function(row){return row.fp===doc.fp && row.size===doc.size;}) ||
-        !NATIVE.vaultHas(doc.fp, doc.size);
+      if (!saved.some(function(row){return row.fp===doc.fp && row.size===doc.size;})) return true;
+      try { return !NATIVE.vaultHas(doc.fp, doc.size); }
+      catch(e){ console.error("Vault verification failed",e); return true; }
     });
     var missingHtml = LIB.filter(function(x){return x.kind==="html" &&
       !htmlSaved.some(function(h){return h.fp===x.fp && h.size===x.size;});});
