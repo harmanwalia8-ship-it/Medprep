@@ -43,3 +43,5 @@
 @media(max-width:780px){.mp7-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mp7-two{grid-template-columns:1fr}.mp7-panel{padding:18px}}
 @media(max-width:410px){.mp7-forecast-day{padding:9px 2px}.mp7-forecast-day span{font-size:9px}.mp7-new{flex-wrap:wrap}.mp7-new input{width:100%;flex-basis:100%}}
 @media(prefers-reduced-motion:reduce){.mp7-picker,.mp7-dialog{transition:none!important;animation:none!important}}
+
+#mp7CollectionSave[hidden]{display:none!important}
