@@ -4109,7 +4109,10 @@ if (typeof module !== "undefined") module.exports = TParse;
     await IDB.delPrefix("lesson:" + fp + ":");
     await IDB.del(qidxKey(fp));
     await IDB.delPrefix("img:" + fp + ":");
-    if (isHtml(fp)) await IDB.del(metaKey(fp));
+    if (isHtml(fp)) { 
+      await IDB.del(metaKey(fp));
+      try { if (NATIVE && NATIVE.htmlDelete) NATIVE.htmlDelete(fp); } catch (e) { console.warn("Could not remove local HTML source", e); }
+    }
     if (store.last && store.last.fp === fp) store.last = null;
     Object.keys(store.lastByBank || {}).forEach(function (b) { var l = store.lastByBank[b]; if (l && l.fp === fp) delete store.lastByBank[b]; });
     BANKS.forEach(function (b) { var pr = mp(b); if (pr.subjects) pr.subjects = pr.subjects.filter(function (x) { return x !== fp; }); });
