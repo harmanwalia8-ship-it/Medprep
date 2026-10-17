@@ -24,6 +24,8 @@ class PdfVault(context: Context) {
     private val maxPdf = 1500L * 1024 * 1024
     private val maxArchive = 4L * 1024 * 1024 * 1024
     private val maxFiles = 300
+    private val maxProgressBytes = 8 * 1024 * 1024
+    private val pendingProgress = File(root, "restored-progress.json")
 
     private fun hash(bytes: ByteArray) = MessageDigest.getInstance("SHA-256")
         .digest(bytes).joinToString("") { "%02x".format(it.toInt() and 255) }
@@ -136,7 +138,14 @@ class PdfVault(context: Context) {
         return digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
     }
     /** SAF destinations can include Google Drive; stream rather than buffer PDFs in memory. */
-    @Synchronized fun exportZip(out: OutputStream): Int {
+    /** Portable offline backup: originals plus Medprep's compressed/encrypted progress envelope. */
+    @Synchronized fun exportZip(out: OutputStream, progressEnvelope: String? = null): Int {
+        if (progressEnvelope != null) {
+            val bytes = progressEnvelope.toByteArray(Charsets.UTF_8)
+            require(bytes.size <= maxProgressBytes && JSONObject(progressEnvelope).optString("medprep") == "sync") {
+                "Invalid progress snapshot"
+            }
+        }
         val valid = JSONArray()
         val current = rows()
         for (i in 0 until current.length()) {
@@ -149,6 +158,11 @@ class PdfVault(context: Context) {
             zip.putNextEntry(ZipEntry("manifest.json"))
             zip.write(JSONObject().put("version", 1).put("files", valid).toString().toByteArray())
             zip.closeEntry()
+            if (progressEnvelope != null) {
+                zip.putNextEntry(ZipEntry("progress.json"))
+                zip.write(progressEnvelope.toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+            }
             for (i in 0 until valid.length()) {
                 val fp = valid.getJSONObject(i).getString("fp")
                 zip.putNextEntry(ZipEntry("pdf/${hashText(fp)}.pdf"))
@@ -161,8 +175,10 @@ class PdfVault(context: Context) {
     /** Check ZIP names, sizes, SHA-256 and PDF headers before restoring anything. */
     @Synchronized fun importZip(input: InputStream): Int {
         val staging = File(root, "restore_temp").also { it.deleteRecursively(); it.mkdirs() }
+        pendingProgress.delete()
         try {
             var proposed: JSONArray? = null
+            var progressEnvelope: String? = null
             var total = 0L
             val discovered = HashSet<String>()
             ZipInputStream(input.buffered()).use { zip ->
@@ -183,6 +199,19 @@ class PdfVault(context: Context) {
                         check(doc.optInt("version") == 1)
                         proposed = doc.getJSONArray("files")
                         check(proposed!!.length() <= maxFiles)
+                    } else if (name == "progress.json") {
+                        check(proposed != null && progressEnvelope == null) { "Duplicate progress entry" }
+                        val bytes = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8 * 1024)
+                        while (true) {
+                            val n = zip.read(buffer)
+                            if (n == -1) break
+                            check(bytes.size() + n <= maxProgressBytes) { "Progress exceeds size limit" }
+                            bytes.write(buffer, 0, n)
+                        }
+                        val value = bytes.toString("UTF-8")
+                        check(JSONObject(value).optString("medprep") == "sync") { "Invalid progress envelope" }
+                        progressEnvelope = value
                     } else {
                         check(proposed != null) { "Manifest must be first" }
                         check(Regex("^pdf/[0-9a-f]{64}\\.pdf$").matches(name)) { "Invalid entry name" }
@@ -231,7 +260,20 @@ class PdfVault(context: Context) {
                 check(src.renameTo(dest)) { "Couldn't restore PDF: $fp" }
                 putRecord(fp, r.optString("name", "Restored.pdf"), dest.length(), r.getString("sha256"))
             }
+            if (progressEnvelope != null) {
+                val tmp = File(root, "restored-progress.tmp")
+                tmp.writeText(progressEnvelope, Charsets.UTF_8)
+                check(tmp.renameTo(pendingProgress)) { "Cannot stage restored progress" }
+            }
             return files.length()
         } finally { staging.deleteRecursively() }
+    }
+
+    /** Single-use progress handoff; never replay stale data on later imports. */
+    @Synchronized fun takeRestoredProgress(): String {
+        if (!pendingProgress.isFile) return ""
+        val value = pendingProgress.readText(Charsets.UTF_8)
+        pendingProgress.delete()
+        return value
     }
 }
