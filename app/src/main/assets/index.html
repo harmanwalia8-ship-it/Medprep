@@ -5383,6 +5383,8 @@ if (typeof module !== "undefined") module.exports = TParse;
   }
   function renderActions() {
     var s = sess(), bar = $("actions");
+    var collectionSave = $("mp7CollectionSave");
+    if (collectionSave) collectionSave.hidden = s.view !== "quiz" || !s.order || !s.order.length;
     if (s.view === "results") { bar.hidden = true; return; }
     bar.hidden = false;
     var key = keyAt(s, s.idx), answered = s.ans[key] != null, last = s.idx === s.order.length - 1;
