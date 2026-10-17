@@ -695,6 +695,7 @@ b,strong{font-weight:700}
       <p class="note">The files are read and saved on this device only. Nothing is uploaded.</p>
     </div>
     <p class="status" id="openStatus" role="status" aria-live="polite"></p>
+    <button id="emptyDriveRestore" type="button" class="btn primary" style="align-self:flex-start">Restore my library from Google Drive</button>
     <button id="emptyRestoreVault" type="button" class="btn vault-empty-btn" hidden>Restore PDFs from a backup</button>
     <div class="example" aria-label="Example of how a question works">
       <span class="ex-tag">Example of a question</span>
@@ -7386,6 +7387,7 @@ if (typeof module !== "undefined") module.exports = TParse;
       case "addCancel": closeAdd(null); break;
       case "addChapters": addInto = cur; $("file").click(); break;
       case "moveBank": moveSubject(cur); break;
+      case "emptyDriveRestore": openSettings(); setTimeout(function(){var el=$("cloudCard");if(el)el.scrollIntoView({block:"start"});},60); break;
       case "openSettings": openSettings(); break;
       case "openCt": openBuilder(); break;
       case "openNb": nbSrc = "all"; openNb(); break;
