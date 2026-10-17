@@ -78,6 +78,18 @@ android {
             isMinifyEnabled = false
             isShrinkResources = false
         }
+        create("next") {
+            // Dedicated PERSONAL preview; distinct from the installed Medprep and
+            // from disposable *.dev debug builds. It is NOT a debuggable APK.
+            initWith(getByName("release"))
+            applicationIdSuffix = ".next"
+            versionNameSuffix = "-next"
+            isDebuggable = false
+            // No release certificate is used for this parallel-install variant.
+            // CI builds an unsigned package and its owner signs it privately with
+            // the separate Medprep Next key after validation.
+            signingConfig = null
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
