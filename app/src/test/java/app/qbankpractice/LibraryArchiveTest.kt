@@ -132,4 +132,60 @@ class LibraryArchiveTest {
         }
         assertFalse(vault.has(id, pdf.size.toLong()))
     }
+
+    @Test fun damagedPdfIndexNeverTurnsAnExistingVaultIntoAnEmptyLibrary() {
+        val (id, _) = newIds()
+        val vault = PdfVault(context)
+        addPdf(vault, id)
+        val source = File(context.filesDir, "pdf_vault/${fingerprint(id)}.pdf")
+        assertTrue(source.isFile)
+        val index = File(context.filesDir, "pdf_vault/manifest.json")
+        val previous = index.readBytes()
+        try {
+            index.writeText("{corrupt:", Charsets.UTF_8)
+            assertThrows(IllegalStateException::class.java) { vault.list() }
+            assertThrows(IllegalStateException::class.java) {
+                vault.exportZip(ByteArrayOutputStream())
+            }
+            assertTrue("Original PDF must survive index damage", source.isFile)
+            assertArrayEquals(pdf, source.readBytes())
+        } finally {
+            index.writeBytes(previous)
+        }
+        assertTrue(vault.has(id, pdf.size.toLong()))
+        assertTrue(vault.remove(id))
+    }
+
+    @Test fun damagedHtmlIndexNeverSilentlyDiscardsImportedSources() {
+        val (_, id) = newIds()
+        val vault = HtmlVault(context)
+        addHtml(vault, id)
+        val source = File(context.filesDir, "html_vault/${fingerprint(id)}.html")
+        val index = File(context.filesDir, "html_vault/manifest.json")
+        assertTrue(source.isFile)
+        val previous = index.readBytes()
+        try {
+            index.writeText("{broken:", Charsets.UTF_8)
+            assertThrows(IllegalStateException::class.java) { vault.list() }
+            assertArrayEquals(html, source.readBytes())
+        } finally {
+            index.writeBytes(previous)
+        }
+        assertTrue(vault.has(id, html.size.toLong()))
+        assertTrue(vault.remove(id))
+    }
+
+    @Test fun interruptedIndexWritePreservesLastCommittedManifest() {
+        val (id, _) = newIds()
+        val vault = PdfVault(context)
+        addPdf(vault, id)
+        val index = android.util.AtomicFile(File(context.filesDir, "pdf_vault/manifest.json"))
+        // Simulate power loss during the replacement write: no finishWrite().
+        val stream = index.startWrite()
+        stream.write("{partial".toByteArray())
+        stream.close()
+        assertTrue("Prior committed record must be readable after interruption",
+            PdfVault(context).has(id, pdf.size.toLong()))
+        assertTrue(PdfVault(context).remove(id))
+    }
 }
