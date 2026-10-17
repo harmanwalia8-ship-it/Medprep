@@ -234,8 +234,9 @@ class MainActivity : Activity() {
                 val signer = if (Build.VERSION.SDK_INT >= 28)
                     info.signingInfo?.apkContentsSigners?.firstOrNull()
                     else info.signatures?.firstOrNull()
-                val cert = signer?.toByteArray()?.let { bytes ->
-                    MessageDigest.getInstance("SHA-256").digest(bytes)
+                val signerBytes = signer?.toByteArray()
+                fun fingerprint(algorithm: String): String = signerBytes?.let { bytes ->
+                    MessageDigest.getInstance(algorithm).digest(bytes)
                         .joinToString("") { "%02X".format(it.toInt() and 255) }
                 } ?: ""
                 JSONObject()
@@ -243,7 +244,8 @@ class MainActivity : Activity() {
                     .put("versionName", info.versionName ?: "")
                     .put("versionCode", if (Build.VERSION.SDK_INT >= 28)
                         info.longVersionCode else info.versionCode.toLong())
-                    .put("certificateSha256", cert)
+                    .put("certificateSha256", fingerprint("SHA-256"))
+                    .put("certificateSha1", fingerprint("SHA-1"))
                     .put("debuggable",
                         (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0)
                     .toString()
