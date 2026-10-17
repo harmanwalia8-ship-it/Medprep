@@ -188,4 +188,35 @@ class LibraryArchiveTest {
             PdfVault(context).has(id, pdf.size.toLong()))
         assertTrue(PdfVault(context).remove(id))
     }
+
+    @Test fun backupRefusesIncompleteSourceInsteadOfPublishingPartialArchive() {
+        val (id, htmlId) = newIds()
+        val pdfVault = PdfVault(context)
+        val htmlVault = HtmlVault(context)
+        addPdf(pdfVault, id)
+        addHtml(htmlVault, htmlId)
+        val source = File(context.filesDir, "pdf_vault/${fingerprint(id)}.pdf")
+        val previous = source.readBytes()
+        try {
+            // Same length, valid PDF signature, wrong SHA-256.
+            source.writeBytes(previous.clone().apply { this[11] = (this[11].toInt() xor 1).toByte() })
+            assertThrows(IllegalStateException::class.java) {
+                pdfVault.exportZip(ByteArrayOutputStream(), null, htmlVault)
+            }
+            assertTrue("Damaged original is retained for inspection", source.isFile)
+        } finally { source.writeBytes(previous) }
+
+        val htmlSource = File(context.filesDir, "html_vault/${fingerprint(htmlId)}.html")
+        val oldHtml = htmlSource.readBytes()
+        try {
+            htmlSource.writeBytes(oldHtml.clone().apply { this[25] = (this[25].toInt() xor 1).toByte() })
+            assertThrows(IllegalStateException::class.java) {
+                pdfVault.exportZip(ByteArrayOutputStream(), null, htmlVault)
+            }
+        } finally { htmlSource.writeBytes(oldHtml) }
+        assertTrue(pdfVault.has(id, pdf.size.toLong()))
+        assertTrue(htmlVault.has(htmlId, html.size.toLong()))
+        assertTrue(pdfVault.remove(id))
+        assertTrue(htmlVault.remove(htmlId))
+    }
 }
