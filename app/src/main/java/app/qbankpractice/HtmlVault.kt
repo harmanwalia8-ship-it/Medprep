@@ -70,6 +70,7 @@ class HtmlVault(context: Context) {
         val originalFiles = folder.listFiles()?.count { it.name.endsWith(".html") } ?: 0
         val firstWrite = !index.exists() &&
             !File(folder, "manifest.json.bak").exists() &&
+            !File(folder, "manifest.json.new").exists() &&
             originalFiles == 1 && dest(fp).isFile
         val prev = if (firstWrite) JSONArray() else records()
         val rows = JSONArray()
