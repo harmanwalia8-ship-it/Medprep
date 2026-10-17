@@ -48,10 +48,16 @@ const ctx={document:{getElementById:el,body:el('body'),title:'Medprep',
 vm.createContext(ctx);
 vm.runInContext(js,ctx,{filename:'phase6.js'});
 assert.equal(el('mpWorkspaceHeading').textContent,'Continue your preparation');
+assert.equal(el('mpHero').getAttribute('data-mp-empty'),'false','Study dashboard should show accuracy after import');
+assert.equal(el('mpQuick').hidden,false,'Quick practice is visible with QBank content');
 assert.equal(el('mpQuizProgress').hidden,false,'Current counter should yield question progress');
 assert.equal(el('mpQuizProgressTrack').getAttribute('aria-valuenow'),'3');
 assert.equal(el('mpQuizProgressTrack').getAttribute('aria-valuemax'),'10');
 assert.equal(el('mpQuizProgressTrack').style.getPropertyValue('--mp-quiz-pct'),'30%');
+el('mpSubjectCount').textContent='0'; mutations.forEach(fn=>fn());
+assert.equal(el('mpHero').getAttribute('data-mp-empty'),'true','Empty study dashboard should hide meaningless accuracy');
+assert.equal(el('mpQuick').hidden,true,'Disabled quick set should not clutter empty library');
+el('mpSubjectCount').textContent='5'; mutations.forEach(fn=>fn());
 assert.ok(!el('body').classList.contains('mp-study-focus'));
 const focus=el('mpFocusToggle');
 focus.click();
