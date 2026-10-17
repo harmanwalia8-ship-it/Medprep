@@ -54,7 +54,7 @@ jobs:
           MEDPREP_DEBUG_STORE_PASSWORD: ${{ secrets.MEDPREP_DEBUG_STORE_PASSWORD }}
           MEDPREP_DEBUG_KEY_ALIAS: ${{ secrets.MEDPREP_DEBUG_KEY_ALIAS }}
           MEDPREP_DEBUG_KEY_PASSWORD: ${{ secrets.MEDPREP_DEBUG_KEY_PASSWORD }}
-        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleNext
       - name: Scan synthetic QBank PDF using bundled PDF.js
         run: node tests/pdf-smoke.js
       - name: Verify debug APK identity, signing and bundled offline UI
@@ -77,6 +77,26 @@ jobs:
           else
             echo 'Warning: CI used a runner-specific debug certificate. Install may require uninstalling earlier debug APKs; their app data would be erased.' >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Check independent Medprep Next unsigned candidate before private signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/next/app-next-unsigned.apk"
+          test -s "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/medprep-next-badging.txt"
+          grep -q "package: name='app.qbankpractice.next' versionCode='10900' versionName='1.9.0-rc1-next'" "$RUNNER_TEMP/medprep-next-badging.txt"
+          grep -q "application-label:'Medprep Next'" "$RUNNER_TEMP/medprep-next-badging.txt"
+          unzip -Z1 "$APK" > "$RUNNER_TEMP/medprep-next-files.txt"
+          grep -Fxq 'assets/index.html' "$RUNNER_TEMP/medprep-next-files.txt"
+          grep -Fxq 'assets/phase9.js' "$RUNNER_TEMP/medprep-next-files.txt"
+          sha256sum "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Medprep-Next-unsigned-for-private-signing
+          path: app/build/outputs/apk/next/app-next-unsigned.apk
+          retention-days: 2
+          if-no-files-found: error
       - name: Prepare APK verification/signing tool for private offline QA
         shell: bash
         run: |
