@@ -30,12 +30,14 @@
         "Package: "+info.packageName,
         "Version: "+info.versionName+" ("+info.versionCode+")",
         "Build: "+(info.debuggable?"Development":"Release"),
-        "Signing SHA-256: "+shortCert
+        "Signing SHA-256: "+shortCert,
+        "OAuth SHA-1: "+(info.certificateSha1 || "Unavailable")
       ].join("\n");
       add("Version",info.versionName+" ("+info.versionCode+")");
       add("Package",info.packageName);
       add("Type",info.debuggable?"Development / side-by-side":"Release-package build");
       add("Signing certificate SHA-256",shortCert);
+      add("Google OAuth SHA-1",info.certificateSha1 || "Unavailable");
       copy.hidden=false;
     } catch (e) {
       add("Unavailable","Build information could not be read on this device");
