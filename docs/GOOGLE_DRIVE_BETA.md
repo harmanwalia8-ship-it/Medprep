@@ -61,7 +61,7 @@ Medprep's **Back up PDFs** action now includes the original imported HTML QBanks
 
 ZIP import validates source names, file sizes, SHA-256 digests, duplicate paths and maximum expanded sizes before publishing imported originals into the private app vault. The test runner checks parser and archive integration, but **must not be used as proof that the entire archive restore has been validated on two real devices**.
 
-**Cloud removal semantics remain incomplete:** deleting a local subject currently does not remove its Drive copy. Because cloud synchronization can restore remote originals, do not use local removal as a way to erase cloud data. Dedicated per-device retention and delete-everywhere controls are still planned.
+**Local removal behavior (Phase 5):** deleting a subject or grand test now records a device-only exclusion. Subsequent Google Drive syncs skip downloading that original back onto the same device, while leaving the Drive copy and the other device unchanged. In Settings, **Restore files removed from this device** clears those exclusions and downloads them again. A **Delete everywhere** operation and cloud deletion tombstones are **not yet implemented**—do not use local removal as a way to erase cloud data.
 
 ## Two-device acceptance test
 
