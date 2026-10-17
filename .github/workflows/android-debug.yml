@@ -77,6 +77,19 @@ jobs:
           else
             echo 'Warning: CI used a runner-specific debug certificate. Install may require uninstalling earlier debug APKs; their app data would be erased.' >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Prepare APK verification/signing tool for private offline QA
+        shell: bash
+        run: |
+          set -euo pipefail
+          SIGNER="$(find "$ANDROID_HOME/build-tools" -type f -path '*/lib/apksigner.jar' | sort -V | tail -n 1)"
+          test -s "$SIGNER"
+          cp "$SIGNER" "$RUNNER_TEMP/medprep-apksigner.jar"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Medprep-Android-apksigner-public-tool
+          path: ${{ runner.temp }}/medprep-apksigner.jar
+          retention-days: 2
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: Medprep-1.9.0-rc1-debug
