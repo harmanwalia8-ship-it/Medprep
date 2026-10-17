@@ -356,3 +356,28 @@ body.mp-study-focus #v-quiz .mp-focus-toggle{background:var(--accent-soft);color
 #v-quiz .qchip{border-radius:10px}
 /* Every PDF crop remains on actual white page; don't recolor or add opacity to images. */
 #v-quiz .paper,#v-quiz .qimg,#v-quiz canvas{filter:none;mix-blend-mode:normal}
+
+
+/* First run: calm import workspace with a live demonstration of question feedback. */
+#v-open .brand{margin-top:9px}
+#v-open .lede{font-size:clamp(15px,1.7vw,18px);line-height:1.75;max-width:68ch;color:var(--muted)}
+#v-open .drop{display:grid;justify-items:start;gap:13px;align-content:center;padding:clamp(26px,3.5vw,39px);min-height:180px}
+#v-open .drop .btn{min-height:51px;padding:14px 20px}
+#v-open .drop .file{display:block;line-height:1.5;font-size:13px;color:var(--muted)}
+#v-open .drop .note{font-size:12px}
+#v-open .example{padding:clamp(20px,3vw,30px);background:var(--surface);border:1px solid var(--line);box-shadow:var(--mp-soft-shadow);border-radius:24px}
+#v-open .example .ex-tag{color:var(--accent);font:700 10px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase}
+#v-open .example .ex-q{font-size:clamp(17px,2vw,21px);line-height:1.55;letter-spacing:-.013em;font-weight:700}
+#v-open .example .ex-opt{min-height:52px;border-radius:13px;gap:11px}
+#v-open .example .ex-opt .k{border-radius:10px}
+#v-open>.btn{justify-self:start;box-shadow:none}
+@media (min-width:900px){
+  #v-open{width:100%;max-width:1070px;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);align-items:start;column-gap:32px}
+  #v-open>.brand{grid-column:1/-1}
+  #v-open>.lede{grid-column:1;grid-row:2}
+  #v-open>.drop{grid-column:1;grid-row:3}
+  #v-open>#openStatus{grid-column:1;grid-row:4}
+  #v-open>#emptyDriveRestore{grid-column:1;grid-row:5}
+  #v-open>#emptyRestoreVault{grid-column:1;grid-row:6}
+  #v-open>.example{grid-column:2;grid-row:2/span 5;position:sticky;top:35px}
+}
