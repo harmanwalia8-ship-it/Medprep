@@ -55,6 +55,14 @@ For local release builds, Gradle reads `MEDPREP_RELEASE_KEYSTORE`, `MEDPREP_RELE
 - The provider can throttle or return errors; access-token refresh during an exceptionally large upload may require another sync.
 - There is currently no end-to-end automated integration test using a real Google Drive account; Android compilation and synthetic scanner checks are necessary but insufficient.
 
+## Portable ZIP fallback (Phase 5 reliability)
+
+Medprep's **Back up PDFs** action now includes the original imported HTML QBanks too, as well as PDF subjects, Marrow screenshot PDFs, grand-test question papers, separate answer-key PDFs and the progress envelope. The archive contains a versioned HTML manifest and SHA-256-verified source files. Restoring the archive regenerates both PDF and HTML questions using the existing parsers. Old PDF-only backup ZIPs remain supported.
+
+ZIP import validates source names, file sizes, SHA-256 digests, duplicate paths and maximum expanded sizes before publishing imported originals into the private app vault. The test runner checks parser and archive integration, but **must not be used as proof that the entire archive restore has been validated on two real devices**.
+
+**Cloud removal semantics remain incomplete:** deleting a local subject currently does not remove its Drive copy. Because cloud synchronization can restore remote originals, do not use local removal as a way to erase cloud data. Dedicated per-device retention and delete-everywhere controls are still planned.
+
 ## Two-device acceptance test
 
 1. On phone, import a Prepladder PDF containing multiple lessons; confirm exact option and answer counts.
