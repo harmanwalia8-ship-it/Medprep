@@ -10,6 +10,14 @@ new vm.Script(js,{filename:'phase6.js'});
 assert.ok(html.includes('href="phase6.css"') && html.includes('src="phase6.js"'));
 assert.ok(html.indexOf('phase6.css')>html.indexOf('phase3.css'),'Phase 6 styles must override Phase 3');
 assert.ok(html.indexOf('phase6.js')>html.indexOf('phase3.js'),'Phase 6 loads after existing dashboard');
+assert.ok(css.includes('.bankbtn[aria-selected="true"] b{color:var(--ink)}'),
+  'Selected QBank bank tabs must have readable text on a light or dark surface');
+assert.ok(css.includes('#v-library #libStats{display:none!important}'),
+  'Repeated Phase 3 statistics must not add duplicate visual rows');
+assert.ok(css.includes('#v-library>.pane-main{order:1}') &&
+          css.includes('#v-library>.pane-side{order:2}'),
+  'On small screens, subjects should precede secondary study tools');
+
 for(const id of ['mpFocusToggle','mpQuizProgress','mpQuizProgressTrack','mpQuizProgressLabel','mpWorkspaceHeading','mpWorkspaceSub','mpDock','libSearch','v-quiz','v-library']){
  assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id+' must exist only once');
 }
