@@ -167,7 +167,7 @@ class PdfVault(context: Context) {
     }
     /** SAF destinations can include Google Drive; stream rather than buffer PDFs in memory. */
     /** Portable offline backup: originals plus Medprep's compressed/encrypted progress envelope. */
-    @Synchronized fun exportZip(out: OutputStream, progressEnvelope: String? = null): Int {
+    @Synchronized fun exportZip(out: OutputStream, progressEnvelope: String? = null, htmlVault: HtmlVault? = null): Int {
         if (progressEnvelope != null) {
             val bytes = progressEnvelope.toByteArray(Charsets.UTF_8)
             require(bytes.size <= maxProgressBytes && JSONObject(progressEnvelope).optString("medprep") == "sync") {
@@ -182,6 +182,17 @@ class PdfVault(context: Context) {
             val size = obj.optLong("size")
             if (safeFp(fp) && has(fp, size) && isPdf(target(fp))) valid.put(obj)
         }
+        val htmlValid = JSONArray()
+        if (htmlVault != null) {
+            val htmlRows = JSONObject(htmlVault.list()).optJSONArray("files") ?: JSONArray()
+            for (i in 0 until htmlRows.length()) {
+                val obj = htmlRows.optJSONObject(i) ?: continue
+                val fp = obj.optString("fp")
+                val checksum = obj.optString("sha256")
+                if (htmlVault.cloudFile(fp, checksum) != null) htmlValid.put(obj)
+            }
+        }
+        check(valid.length() + htmlValid.length() <= maxFiles) { "Too many backup files" }
         ZipOutputStream(out.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry("manifest.json"))
             zip.write(JSONObject().put("version", 1).put("files", valid).toString().toByteArray())
@@ -191,14 +202,28 @@ class PdfVault(context: Context) {
                 zip.write(progressEnvelope.toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
             }
+            if (htmlVault != null) {
+                zip.putNextEntry(ZipEntry("html-manifest.json"))
+                zip.write(JSONObject().put("version", 1).put("files", htmlValid)
+                    .toString().toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+            }
             for (i in 0 until valid.length()) {
                 val fp = valid.getJSONObject(i).getString("fp")
                 zip.putNextEntry(ZipEntry("pdf/${hashText(fp)}.pdf"))
                 target(fp).inputStream().use { it.copyTo(zip, 128 * 1024) }
                 zip.closeEntry()
             }
+            if (htmlVault != null) for (i in 0 until htmlValid.length()) {
+                val row = htmlValid.getJSONObject(i)
+                val fp = row.getString("fp")
+                val src = htmlVault.cloudFile(fp, row.getString("sha256")) ?: error("Missing HTML source")
+                zip.putNextEntry(ZipEntry("html/${hashText(fp)}.html"))
+                src.inputStream().use { it.copyTo(zip, 128 * 1024) }
+                zip.closeEntry()
+            }
         }
-        return valid.length()
+        return valid.length() + htmlValid.length()
     }
     /** Check ZIP names, sizes, SHA-256 and PDF headers before restoring anything. */
     @Synchronized fun importZip(input: InputStream): Int {
