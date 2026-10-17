@@ -397,3 +397,17 @@ body.mp-study-focus #v-quiz .mp-focus-toggle{background:var(--accent-soft);color
  .mp-hero[data-mp-empty="true"] h2{font-size:clamp(27px,7vw,32px)}
  .mp-hero[data-mp-empty="true"] .mp-hero-actions{margin-top:17px}
 }
+
+
+/* Visual QA corrections: selected bank must remain legible and statistics must not repeat. */
+.bankbtn[aria-selected="true"]{background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:0 3px 10px rgba(17,38,31,.08)}
+.bankbtn[aria-selected="true"] b{color:var(--ink)}
+.bankbtn[aria-selected="true"] .bn{color:var(--muted);opacity:1}
+#v-library #libStats{display:none!important} /* Required by Phase 3 analytics DOM, already mirrored in mp-stat-strip */
+#v-open .drop .file{font-family:var(--body);font-size:13px;overflow-wrap:break-word;letter-spacing:0}
+/* After the hero/search controls, place the actual subject library before other tools. */
+@media(max-width:899px){
+  #v-library>.pane-main{order:1}
+  #v-library>.pane-side{order:2}
+  #v-library>.pane-main .sec-head{scroll-margin-top:20px}
+}
