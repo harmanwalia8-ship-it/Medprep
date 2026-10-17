@@ -7462,13 +7462,13 @@ if (typeof module !== "undefined") module.exports = TParse;
       name=String(name||"").trim().slice(0,60);
       if(!name)return null;
       var id="col-"+DEV+"-"+p7stamp().toString(36);
-      this.collections()[id]={name:name,t:p7stamp(),gone:0,items:{}};
+      var at=p7stamp(); this.collections()[id]={name:name,nameT:at,t:at,gone:0,items:{}};
       p7Save(); return id;
     },
     rename: function(id,name) {
       var c=p7Collection(id); name=String(name||"").trim().slice(0,60);
       if(!c || c.gone || !name)return false;
-      c.name=name;c.t=p7stamp();p7Save();return true;
+      c.name=name;c.nameT=p7stamp();c.t=c.nameT;p7Save();return true;
     },
     deleteCollection: function(id) {
       var c=p7Collection(id);if(!c || c.gone)return;
