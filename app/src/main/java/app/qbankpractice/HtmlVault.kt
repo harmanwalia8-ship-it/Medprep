@@ -65,7 +65,13 @@ class HtmlVault(context: Context) {
         }
     }
     private fun save(fp: String, name: String, size: Long, digest: String) {
-        val prev = records()
+        // One newly promoted source may create the first manifest;
+        // a missing index with multiple source files must be investigated.
+        val originalFiles = folder.listFiles()?.count { it.name.endsWith(".html") } ?: 0
+        val firstWrite = !index.exists() &&
+            !File(folder, "manifest.json.bak").exists() &&
+            originalFiles == 1 && dest(fp).isFile
+        val prev = if (firstWrite) JSONArray() else records()
         val rows = JSONArray()
         for (i in 0 until prev.length()) {
             val item = prev.optJSONObject(i) ?: continue
