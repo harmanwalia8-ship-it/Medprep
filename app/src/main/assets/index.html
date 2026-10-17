@@ -3778,7 +3778,12 @@ if (typeof module !== "undefined") module.exports = TParse;
     var label = "File " + (k + 1) + " of " + n + " · ";
     var text = await f.text();
     var fp = "html:" + await digest(text);
-    if (subj(fp)) return { skipped: subj(fp).subject };
+    if (subj(fp)) {
+      // Older imports may predate the HTML source vault; allow selecting them again
+      // to repair cross-device backup without deleting parsed questions or progress.
+      try { await mirrorHtmlSource(fp, f); } catch (e) { console.warn("HTML mirror repair failed",e); }
+      return { skipped: subj(fp).subject };
+    }
     setLoad((k + 0.2) / n, label + "finding the questions");
     await sleep(0);
     var r = QImport.parse(text, f.name);
@@ -3945,6 +3950,11 @@ if (typeof module !== "undefined") module.exports = TParse;
       if (ctl.cancelled) { stopped = files.length - k; break; }
       setLoad(k / files.length, "File " + (k + 1) + " of " + files.length + " · " + f.name);
       var same = LIB.filter(function (s) { return s.name === f.name && s.size === f.size; })[0];
+      if (same && same.kind === "html" && isHtmlFile(f) && htmlVaultAvailable() && !NATIVE.htmlHas(same.fp, f.size)) {
+        try {
+          if ("html:" + await digest(await f.text()) === same.fp) await mirrorHtmlSource(same.fp,f);
+        } catch (e) { console.warn("Cannot repair old HTML source", e); }
+      }
       if (same) { skipped.push(same.subject); continue; }
       if (isHtmlFile(f)) {
         try {
