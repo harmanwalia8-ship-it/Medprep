@@ -27,6 +27,8 @@ jobs:
         run: node tests/cross-device-smoke.js
       - name: Verify Marrow chapter IDs across phone and tablet
         run: node tests/marrow-cloud-smoke.js
+      - name: Verify local-only removal and cloud restore controls
+        run: node tests/cloud-removal-smoke.js
       # Optional GitHub Actions secrets enable the SAME dev signing certificate across
       # releases, necessary for Android APK upgrades and Google OAuth SHA-1 registration.
       - name: Restore optional stable debug keystore
