@@ -25,7 +25,7 @@
      return '<div class="mp7-topic"><div><b>'+esc(B.topicLabel(x.id))+'</b><span>'+fmt(x.questions)+' graded questions · '+fmt(x.wrong)+' wrong</span></div><div class="mp7-pct">'+fmt(x.accuracy)+'%</div></div>';
    }).join(""):'<p class="note">Topics appear after at least three graded questions with a recorded mistake.</p>';
    $("mp7Forecast").innerHTML=fore.days.map(function(n,i){
-      return '<div class="mp7-forecast-day"><b>'+fmt(n)+'</b><span>'+(i===0?'Due now':i===1?'Tomorrow':'In '+i+' days')+'</span></div>';
+      return '<div class="mp7-forecast-day"><b>'+fmt(n)+'</b><span>'+(i===0?'Today':i===1?'Tomorrow':'In '+i+' days')+'</span></div>';
    }).join("");
    $("mp7Revise").disabled=!fore.overdue;
    $("mp7Revise").textContent=fore.overdue?'Revise '+Math.min(fore.overdue,20)+' due questions':'Nothing due today';
