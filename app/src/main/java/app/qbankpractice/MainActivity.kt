@@ -181,12 +181,12 @@ class MainActivity : Activity() {
                 if (requestCode == 105) {
                     val out = contentResolver.openOutputStream(uri, "wt") ?: error("Cannot open destination")
                     val snapshot = pendingVaultProgress.also { pendingVaultProgress = null }
-                    val n = vault.exportZip(out, snapshot)
-                    "$n PDFs and study progress saved"
+                    val n = vault.exportZip(out, snapshot, htmlVault)
+                    "$n PDF / HTML source files and study progress saved"
                 } else {
                     val input = contentResolver.openInputStream(uri) ?: error("Cannot read archive")
-                    val n = input.use { vault.importZip(it) }
-                    "$n PDFs restored"
+                    val n = input.use { vault.importZip(it, htmlVault) }
+                    "$n PDF / HTML source files restored"
                 }
             }
             return
