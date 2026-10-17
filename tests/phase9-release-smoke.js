@@ -45,7 +45,7 @@ assert.match(release,/apksigner/);
 assert.match(release,/ACTUAL.*EXPECTED/);
 assert.match(release,/aapt/);
 assert.match(release,/name='app\.qbankpractice' versionCode='10900' versionName='1\.9\.0-rc1'/);
-assert.match(release,/unzip -l/);
+assert.match(release,/unzip -Z1/);
 assert.match(release,/sha256sum/);
 assert.match(release,/actions\/upload-artifact@v4/);
 assert.match(release,/if-no-files-found: error/);
