@@ -968,6 +968,11 @@ b,strong{font-weight:700}
     <section class="setcard synccard" id="syncCard" aria-labelledby="setSyncH">
       <h2 class="set-h" id="setSyncH">Sync and backup</h2>
       <div id="syncBody"></div>
+      <details class="mp9-about" id="mp9AppDetails">
+        <summary>App details and update identity</summary>
+        <div class="mp9-build-info" id="mp9BuildInfo" aria-live="polite"></div>
+        <button class="btn mp9-copy" type="button" id="mp9CopyBuild" hidden>Copy build details</button>
+      </details>
     </section>
     <section class="setcard" aria-labelledby="setTimerH">
       <h2 class="set-h" id="setTimerH">Question timer</h2>
@@ -1257,6 +1262,7 @@ b,strong{font-weight:700}
 <link rel="stylesheet" href="phase6.css">
 <link rel="stylesheet" href="phase6-accent.css">
 <link rel="stylesheet" href="phase7.css">
+<link rel="stylesheet" href="phase9.css">
 <script>window.__ANDROID__ = true;</script>
 <script src="pdf.min.js"></script>
 <script src="phase7-core.js"></script>
@@ -8150,5 +8156,6 @@ if (typeof module !== "undefined") module.exports = TParse;
 <script src="phase3.js"></script>
 <script src="phase6.js"></script>
 <script src="phase7-ui.js"></script>
+<script src="phase9.js"></script>
 </body>
 </html>
