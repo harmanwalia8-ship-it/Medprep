@@ -7,15 +7,18 @@ const html = fs.readFileSync(path.join(__dirname, '../app/src/main/assets/index.
 const blocks = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m => m[1]);
 for (const [n,source] of blocks.entries()) new vm.Script(source,{filename:'inline-'+n+'.js'});
 new vm.Script(fs.readFileSync(path.join(__dirname,'../app/src/main/assets/phase3.js'),'utf8'));
+let testQParse = null;
 function load(name) {
  const source=blocks.find(s=>s.includes('var '+name+' = (function ()'));
  assert.ok(source,'Missing original scanner '+name);
  const module={exports:{}};
- const ctx={module,require,console,Buffer,TextEncoder,Uint8Array,atob:s=>Buffer.from(s,'base64').toString('binary')};
+ const ctx={module,require,console,Buffer,TextEncoder,Uint8Array,QParse:testQParse,atob:s=>Buffer.from(s,'base64').toString('binary')};
  vm.runInNewContext(source,ctx,{filename:name+'.js'});
  return module.exports;
 }
-const QImport=load('QImport'),QParse=load('QParse'),TParse=load('TParse'),Marrow=load('Marrow');
+const QImport=load('QImport'),QParse=load('QParse');
+testQParse=QParse;
+const TParse=load('TParse'),Marrow=load('Marrow');
 const questions=[{subject:'Medicine',chapter:'ECG',question:'Which change suggests hyperkalemia?',options:['U wave','Peaked T waves','Shortened PR','Delta wave'],answer:'B',explanation:'Tall peaked T waves are typical.',tags:['#recentneet']}];
 const sample='<html><script>const QUESTIONS='+JSON.stringify(questions)+';<\/script></html>';
 const parsed=QImport.parse(sample,'Medicine.html');
