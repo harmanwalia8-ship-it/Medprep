@@ -40,6 +40,10 @@ That inspection caught two issues that were corrected on the development branch:
 
 This is **simulated-browser layout testing**, not verification of actual Android font scaling, TalkBack behavior, input from a real PDF, or device rotation. Those device acceptance tests below still apply.
 
+## Appearance compatibility
+
+Phase 6 uses **Forest** as the new-install default but preserves all previous selectable palettes: Amber, Ocean, Teal, Indigo, Violet, Rose, Sepia and Graphite. The palette override stylesheet (`phase6-accent.css`) comes after the design system so it can change backgrounds, contrast, controls and the hero without touching question/PDF content. Auto-dark, forced dark and true-black modes remain supported. The theme regression gate (`tests/phase6-theme-smoke.js`) checks those rules and the settings selector. Existing explicit accent selections remain available.
+
 ## Manual device acceptance before merging
 
 1. **Empty installation**: verify import screen, file picker, PDF scan results and first-run restore actions. There should be no misleading pre-populated metrics.
