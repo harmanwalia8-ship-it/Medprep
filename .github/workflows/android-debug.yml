@@ -39,12 +39,12 @@ jobs:
             printf '%s' "$MEDPREP_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/medprep-debug.jks"
             echo "MEDPREP_DEBUG_KEYSTORE=$RUNNER_TEMP/medprep-debug.jks" >> "$GITHUB_ENV"
           fi
-      - name: Build independent debug APK
+      - name: Run Android storage tests and build independent debug APK
         env:
           MEDPREP_DEBUG_STORE_PASSWORD: ${{ secrets.MEDPREP_DEBUG_STORE_PASSWORD }}
           MEDPREP_DEBUG_KEY_ALIAS: ${{ secrets.MEDPREP_DEBUG_KEY_ALIAS }}
           MEDPREP_DEBUG_KEY_PASSWORD: ${{ secrets.MEDPREP_DEBUG_KEY_PASSWORD }}
-        run: gradle --no-daemon :app:assembleDebug
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
       - name: Scan synthetic QBank PDF using bundled PDF.js
         run: node tests/pdf-smoke.js
       - uses: actions/upload-artifact@v4
