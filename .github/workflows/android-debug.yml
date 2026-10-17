@@ -27,6 +27,8 @@ jobs:
         run: node tests/phase6-ui-smoke.js
       - name: Verify Phase 6 visual themes and legacy palette choices
         run: node tests/phase6-theme-smoke.js
+      - name: Verify Phase 7 study intelligence, PYQ tags and collections
+        run: node tests/phase7-smoke.js
       - name: Verify two-device offline progress merge
         run: node tests/cross-device-smoke.js
       - name: Verify Marrow chapter IDs across phone and tablet
