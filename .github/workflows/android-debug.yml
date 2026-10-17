@@ -1,6 +1,5 @@
 name: Android debug build
 on:
-  pull_request:
   workflow_dispatch:
   push:
     branches: [phase-1-preserve-scanner]
