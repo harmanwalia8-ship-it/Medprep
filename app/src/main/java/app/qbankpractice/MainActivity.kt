@@ -21,9 +21,11 @@ import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
 import java.io.FileNotFoundException
+import java.security.MessageDigest
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
+    private lateinit var vault: PdfVault
     private var pickedFiles: ValueCallback<Array<Uri>>? = null
     private var pendingBackup: String? = null
     private var syncUri: Uri?
@@ -32,6 +34,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        vault = PdfVault(this)
         web = WebView(this)
         web.setBackgroundColor(Color.rgb(236,240,243))
         web.settings.apply {
@@ -44,6 +47,7 @@ class MainActivity : Activity() {
         }
         // Keep original origin: changing it breaks access to version 1.8.1 IndexedDB.
         val loader = WebViewAssetLoader.Builder()
+            .addPathHandler("/vault/", WebViewAssetLoader.PathHandler { path -> vault.serve(path) })
             .addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this)).build()
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
@@ -104,6 +108,23 @@ class MainActivity : Activity() {
             pickedFiles = null
             return
         }
+        if (requestCode == 105 || requestCode == 106) {
+            val kind = if (requestCode == 105) "vaultbackup" else "vaultrestore"
+            if (resultCode != RESULT_OK || result?.data == null) { callback(kind, false, "cancelled"); return }
+            val uri = result.data!!
+            background(kind) {
+                if (requestCode == 105) {
+                    val out = contentResolver.openOutputStream(uri, "wt") ?: error("Cannot open destination")
+                    val n = vault.exportZip(out)
+                    "$n PDFs saved"
+                } else {
+                    val input = contentResolver.openInputStream(uri) ?: error("Cannot read archive")
+                    val n = input.use { vault.importZip(it) }
+                    "$n PDFs restored"
+                }
+            }
+            return
+        }
         val kind = when(requestCode) { 101,102 -> "choose"; 103 -> "save"; 104 -> "open"; else -> return }
         val uri = result?.data
         if (resultCode != RESULT_OK || uri == null) { callback(kind,false,"cancelled"); return }
@@ -124,7 +145,38 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun vaultUrl(fp: String): String {
+        val hash = MessageDigest.getInstance("SHA-256").digest(fp.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 255) }
+        return "https://appassets.androidplatform.net/vault/$hash.pdf"
+    }
+
     inner class Bridge {
+        @JavascriptInterface fun vaultHas(fp: String, bytes: Long): Boolean = vault.has(fp, bytes)
+        @JavascriptInterface fun vaultBegin(fp: String, name: String, bytes: Long): Boolean = vault.begin(fp, name, bytes)
+        @JavascriptInterface fun vaultChunk(fp: String, b64: String): Boolean = vault.append(fp, b64)
+        @JavascriptInterface fun vaultFinish(fp: String): Boolean = vault.finish(fp)
+        @JavascriptInterface fun vaultAbort(fp: String) = vault.abort(fp)
+        @JavascriptInterface fun vaultList(): String = vault.list()
+        @JavascriptInterface fun vaultUrl(fp: String): String = this@MainActivity.vaultUrl(fp)
+        @JavascriptInterface fun vaultDelete(fp: String): Boolean = vault.remove(fp)
+        @JavascriptInterface fun vaultBackup() = runOnUiThread {
+            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/zip"
+                putExtra(Intent.EXTRA_TITLE, "Medprep-PDF-Vault.zip")
+            }
+            try { startActivityForResult(intent, 105) }
+            catch (e: Exception) { callback("vaultbackup", false, e.message ?: "No file provider") }
+        }
+        @JavascriptInterface fun vaultRestore() = runOnUiThread {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/zip"
+            }
+            try { startActivityForResult(intent, 106) }
+            catch (e: Exception) { callback("vaultrestore", false, e.message ?: "No file provider") }
+        }
         @JavascriptInterface fun deviceName(): String = "Android " + Build.MODEL
         @JavascriptInterface fun syncInfo(): String {
             val uri = syncUri
