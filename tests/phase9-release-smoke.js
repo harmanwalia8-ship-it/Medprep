@@ -27,6 +27,7 @@ assert.match(manifest,/android:allowBackup="false"/);
 assert.match(native,/@JavascriptInterface fun buildInfo\(\): String/);
 assert.match(native,/PackageManager\.GET_SIGNING_CERTIFICATES/);
 assert.match(native,/certificateSha256/);
+assert.match(native,/certificateSha1/);
 assert.match(native,/MessageDigest\.getInstance\("SHA-256"\)/);
 assert.match(html,/id="mp9AppDetails"/);
 assert.match(html,/id="mp9CopyBuild"/);
@@ -64,7 +65,8 @@ let reads=0,copied="";
 const bridge={
  buildInfo:()=>{reads++;return JSON.stringify({
   packageName:'app.qbankpractice.dev',versionName:'1.9.0-rc1-debug',
-  versionCode:10900,debuggable:true,certificateSha256:'AB'.repeat(32)
+  versionCode:10900,debuggable:true,certificateSha256:'AB'.repeat(32),
+  certificateSha1:'CD'.repeat(20)
  });},
  copyText:(text)=>{copied=text;}
 };
@@ -76,11 +78,12 @@ vm.runInNewContext(script,{document:doc,window:{MedprepAndroid:bridge},console},
 assert.equal(reads,0,'Collapsed details must not fetch diagnostics until requested');
 details.open=true;details.fire('toggle');
 assert.equal(reads,1);
-assert.equal(content.children.length,4);
+assert.equal(content.children.length,5);
 assert.equal(content.children[1].children[1].textContent,'app.qbankpractice.dev');
 assert.equal(copy.hidden,false);
 copy.fire('click');
 assert.match(copied,/Signing SHA-256: ABAB/);
+assert.match(copied,/OAuth SHA-1: CDCD/);
 assert.match(copied,/Version: 1\.9\.0-rc1-debug/);
 assert.equal(copy.textContent,'Copied');
 details.open=false;details.fire('toggle');
