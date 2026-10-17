@@ -1,0 +1,237 @@
+package app.qbankpractice
+
+import android.content.Context
+import android.webkit.WebResourceResponse
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+/** Native, offline PDF mirror. The original IndexedDB QBank parser remains unchanged. */
+class PdfVault(context: Context) {
+    private val root = File(context.filesDir, "pdf_vault").also { it.mkdirs() }
+    private val manifest = File(root, "manifest.json")
+    private data class Transfer(val fp: String, val name: String, val size: Long, val temp: File,
+                                val output: FileOutputStream, var written: Long = 0)
+    private var transfer: Transfer? = null
+    private val maxPdf = 1500L * 1024 * 1024
+    private val maxArchive = 4L * 1024 * 1024 * 1024
+    private val maxFiles = 300
+
+    private fun hash(bytes: ByteArray) = MessageDigest.getInstance("SHA-256")
+        .digest(bytes).joinToString("") { "%02x".format(it.toInt() and 255) }
+    private fun hashText(text: String) = hash(text.toByteArray(Charsets.UTF_8))
+    private fun target(fp: String) = File(root, "${hashText(fp)}.pdf")
+    private fun entries(): JSONObject = try { JSONObject(manifest.readText(Charsets.UTF_8)) }
+        catch (_: Exception) { JSONObject().put("version", 1).put("files", JSONArray()) }
+    private fun rows(): JSONArray = entries().optJSONArray("files") ?: JSONArray()
+    private fun safeFp(fp: String) = fp.isNotBlank() && fp.length <= 512 && !fp.contains('\u0000')
+    private fun safeName(name: String) = name.replace(Regex("[\\r\\n\\t\\u0000-\\u001f]"), " ").take(220)
+    private fun store(rows: JSONArray) {
+        val tmp = File(root, "manifest.tmp")
+        FileOutputStream(tmp).use { o ->
+            o.write(JSONObject().put("version", 1).put("files", rows).toString().toByteArray(Charsets.UTF_8))
+            o.fd.sync()
+        }
+        check(tmp.renameTo(manifest)) { "Cannot save PDF index" }
+    }
+    private fun putRecord(fp: String, name: String, size: Long, checksum: String) {
+        val previous = rows()
+        val next = JSONArray()
+        for (i in 0 until previous.length()) {
+            val obj = previous.optJSONObject(i) ?: continue
+            if (obj.optString("fp") != fp) next.put(obj)
+        }
+        next.put(JSONObject().put("fp", fp).put("name", safeName(name))
+            .put("size", size).put("sha256", checksum))
+        store(next)
+    }
+    @Synchronized fun has(fp: String, size: Long) =
+        safeFp(fp) && size > 0 && target(fp).let { it.isFile && it.length() == size }
+    @Synchronized fun begin(fp: String, name: String, size: Long): Boolean {
+        if (!safeFp(fp) || size <= 0 || size > maxPdf || transfer != null) return false
+        if (has(fp, size)) return true
+        val t = File(root, "${hashText(fp)}.partial")
+        if (t.exists()) t.delete()
+        transfer = Transfer(fp, name, size, t, FileOutputStream(t))
+        return true
+    }
+    @Synchronized fun append(fp: String, base64: String): Boolean {
+        val t = transfer ?: return false
+        if (t.fp != fp || base64.length > 750_000) return false
+        return try {
+            val bytes = android.util.Base64.decode(base64, android.util.Base64.NO_WRAP)
+            if (t.written + bytes.size > t.size) return false
+            t.output.write(bytes)
+            t.written += bytes.size
+            true
+        } catch (_: Exception) { false }
+    }
+    @Synchronized fun finish(fp: String): Boolean {
+        val t = transfer ?: return false
+        if (t.fp != fp) return false
+        transfer = null
+        return try {
+            t.output.fd.sync()
+            t.output.close()
+            check(t.written == t.size) { "Incomplete PDF" }
+            check(isPdf(t.temp)) { "Not a PDF" }
+            val checksum = fileHash(t.temp)
+            val dest = target(fp)
+            check(t.temp.renameTo(dest)) { "Failed to move PDF into vault" }
+            putRecord(fp, t.name, t.size, checksum)
+            true
+        } catch (_: Exception) { t.temp.delete(); false }
+    }
+    @Synchronized fun abort(fp: String) {
+        val t = transfer ?: return
+        if (t.fp != fp) return
+        transfer = null
+        try { t.output.close() } catch (_: Exception) {}
+        t.temp.delete()
+    }
+    @Synchronized fun remove(fp: String): Boolean {
+        if (!safeFp(fp)) return false
+        val previous = rows()
+        val next = JSONArray()
+        for (i in 0 until previous.length()) {
+            val obj = previous.optJSONObject(i) ?: continue
+            if (obj.optString("fp") != fp) next.put(obj)
+        }
+        store(next)
+        return !target(fp).exists() || target(fp).delete()
+    }
+    @Synchronized fun list() = JSONObject().put("version", 1).put("files", rows()).toString()
+    fun serve(filename: String): WebResourceResponse? {
+        if (!Regex("^[0-9a-f]{64}\\.pdf$").matches(filename)) return null
+        val file = File(root, filename)
+        if (!file.isFile) return null
+        return WebResourceResponse("application/pdf", null, FileInputStream(file)).apply {
+            responseHeaders = mapOf("Cache-Control" to "no-store", "X-Content-Type-Options" to "nosniff")
+        }
+    }
+    private fun isPdf(file: File): Boolean = try {
+        FileInputStream(file).use { s ->
+            val b = ByteArray(5)
+            s.read(b) == 5 && String(b, Charsets.US_ASCII) == "%PDF-"
+        }
+    } catch (_: Exception) { false }
+    private fun fileHash(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        FileInputStream(file).use { input ->
+            val b = ByteArray(128 * 1024)
+            while (true) {
+                val n = input.read(b)
+                if (n < 0) break
+                digest.update(b, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
+    }
+    /** SAF destinations can include Google Drive; stream rather than buffer PDFs in memory. */
+    @Synchronized fun exportZip(out: OutputStream): Int {
+        val valid = JSONArray()
+        val current = rows()
+        for (i in 0 until current.length()) {
+            val obj = current.optJSONObject(i) ?: continue
+            val fp = obj.optString("fp")
+            val size = obj.optLong("size")
+            if (safeFp(fp) && has(fp, size) && isPdf(target(fp))) valid.put(obj)
+        }
+        ZipOutputStream(out.buffered()).use { zip ->
+            zip.putNextEntry(ZipEntry("manifest.json"))
+            zip.write(JSONObject().put("version", 1).put("files", valid).toString().toByteArray())
+            zip.closeEntry()
+            for (i in 0 until valid.length()) {
+                val fp = valid.getJSONObject(i).getString("fp")
+                zip.putNextEntry(ZipEntry("pdf/${hashText(fp)}.pdf"))
+                target(fp).inputStream().use { it.copyTo(zip, 128 * 1024) }
+                zip.closeEntry()
+            }
+        }
+        return valid.length()
+    }
+    /** Check ZIP names, sizes, SHA-256 and PDF headers before restoring anything. */
+    @Synchronized fun importZip(input: InputStream): Int {
+        val staging = File(root, "restore_temp").also { it.deleteRecursively(); it.mkdirs() }
+        try {
+            var proposed: JSONArray? = null
+            var total = 0L
+            val discovered = HashSet<String>()
+            ZipInputStream(input.buffered()).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    val name = entry.name
+                    if (name == "manifest.json") {
+                        check(proposed == null) { "Duplicate manifest" }
+                        val stream = java.io.ByteArrayOutputStream()
+                        val b = ByteArray(8 * 1024)
+                        while (true) {
+                            val n = zip.read(b)
+                            if (n == -1) break
+                            check(stream.size() + n <= 200_000) { "Manifest too large" }
+                            stream.write(b, 0, n)
+                        }
+                        val doc = JSONObject(stream.toString("UTF-8"))
+                        check(doc.optInt("version") == 1)
+                        proposed = doc.getJSONArray("files")
+                        check(proposed!!.length() <= maxFiles)
+                    } else {
+                        check(proposed != null) { "Manifest must be first" }
+                        check(Regex("^pdf/[0-9a-f]{64}\\.pdf$").matches(name)) { "Invalid entry name" }
+                        check(discovered.add(name)) { "Duplicate PDF entry" }
+                        val dest = File(staging, name.substringAfter('/'))
+                        FileOutputStream(dest).use { o ->
+                            val b = ByteArray(128 * 1024)
+                            var single = 0L
+                            while (true) {
+                                val n = zip.read(b)
+                                if (n == -1) break
+                                single += n
+                                total += n
+                                check(single <= maxPdf && total <= maxArchive) { "Archive too large" }
+                                o.write(b, 0, n)
+                            }
+                            o.fd.sync()
+                        }
+                    }
+                    zip.closeEntry()
+                }
+            }
+            val files = proposed ?: error("Missing manifest")
+            for (i in 0 until files.length()) {
+                val r = files.getJSONObject(i)
+                val fp = r.getString("fp")
+                val size = r.getLong("size")
+                val digest = r.getString("sha256")
+                check(safeFp(fp) && size > 0 && size <= maxPdf)
+                val path = "pdf/${hashText(fp)}.pdf"
+                check(discovered.contains(path)) { "Missing PDF: $path" }
+                val f = File(staging, path.substringAfter('/'))
+                check(f.length() == size && isPdf(f) && fileHash(f) == digest) { "Damaged PDF: $path" }
+            }
+            check(discovered.size == files.length()) { "Unlisted archive entries" }
+            for (i in 0 until files.length()) {
+                val r = files.getJSONObject(i)
+                val fp = r.getString("fp")
+                val src = File(staging, "${hashText(fp)}.pdf")
+                val dest = target(fp)
+                if (dest.exists() && dest.length() == src.length()) {
+                    putRecord(fp, r.optString("name", "Restored.pdf"), dest.length(), r.getString("sha256"))
+                    continue
+                }
+                if (dest.exists()) check(dest.delete())
+                check(src.renameTo(dest)) { "Couldn't restore PDF: $fp" }
+                putRecord(fp, r.optString("name", "Restored.pdf"), dest.length(), r.getString("sha256"))
+            }
+            return files.length()
+        } finally { staging.deleteRecursively() }
+    }
+}
