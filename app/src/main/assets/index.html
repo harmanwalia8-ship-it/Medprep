@@ -3821,12 +3821,16 @@ if (typeof module !== "undefined") module.exports = TParse;
       if (c % 200 === 0) await sleep(0);
     }
     var subject = uniqueSubject(r.subject, r.source);
+    var remoteSubject = cloudRestoreSubjectHints[fp];
+    if (remoteSubject && remoteSubject.subject && !LIB.some(function(x){return x.fp!==fp && x.subject.toLowerCase()===remoteSubject.subject.toLowerCase();}))
+      subject = remoteSubject.subject;
     var meta = { kind: "html", toc: toc, subject: r.subject, questions: r.count, source: r.source || "" };
     await IDB.set(metaKey(fp), meta);
     await IDB.set(qidxKey(fp), qidx);
     META[fp] = meta; QIDX[fp] = qidx;
     var bank = /marrow/i.test(r.source) ? "marrow" : /prepladder/i.test(r.source) ? "prepladder"
       : toc.some(function (e) { return isPyqTitle(e.title); }) ? "prepladder" : store.bank || "prepladder";
+    if (remoteSubject && BANKS.indexOf(remoteSubject.bank) >= 0) bank = remoteSubject.bank;
     LIB.push({ fp: fp, name: f.name, size: f.size, subject: subject, pages: 0, lessons: toc.length, questions: r.count, kind: "html", bank: bank, added: Date.now() });
     sortLib();
     await saveLib();
@@ -3937,6 +3941,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     return { added: added ? [s.subject + " (" + added + (added === 1 ? " chapter" : " chapters") + ")"] : [], skipped: skipped, failed: failed, fp: added ? s.fp : null };
   }
   var cloudRestoreMarrowHints = {};
+  var cloudRestoreSubjectHints = {};
   var addInto = null;   // a Marrow subject the next picked files should go to
 
   async function addFiles(list) {
@@ -4018,7 +4023,11 @@ if (typeof module !== "undefined") module.exports = TParse;
         await IDB.set(metaKey(fp), meta);
         META[fp] = meta;
         QIDX[fp] = await loadQidx(fp);
-        LIB.push({ fp: fp, name: f.name, size: f.size, subject: uniqueSubject(meta.subject, "PDF"), pages: pages, lessons: meta.toc.length, bank: "prepladder", added: Date.now() });
+        var other = cloudRestoreSubjectHints[fp];
+        var localName = uniqueSubject(meta.subject, "PDF"), assignedBank = "prepladder";
+        if (other && other.subject && !LIB.some(function(x){return x.fp!==fp && x.subject.toLowerCase()===other.subject.toLowerCase();})) localName = other.subject;
+        if (other && BANKS.indexOf(other.bank) >= 0) assignedBank = other.bank;
+        LIB.push({ fp: fp, name: f.name, size: f.size, subject: localName, pages: pages, lessons: meta.toc.length, bank: assignedBank, added: Date.now() });
         sortLib();
         await saveLib();
         rec(fp);
@@ -7710,11 +7719,17 @@ if (typeof module !== "undefined") module.exports = TParse;
       var summary = JSON.parse(response.data);
       // Restore original Marrow screenshot chapter grouping without prompting the tablet.
       cloudRestoreMarrowHints = {};
+      cloudRestoreSubjectHints = {};
       var remoteCatalogs = summary.catalogs || [];
       remoteCatalogs.forEach(function(c){
         if (!c || c.version !== 1 || !Array.isArray(c.subjects)) return;
         c.subjects.forEach(function(g){
-          if(g.kind !== "m" || !g.subject || !Array.isArray(g.files)) return;
+          if(g.kind !== "m") {
+            if(typeof g.fp === "string" && g.fp.length <= 200 && typeof g.subject === "string" && g.subject.length <= 80)
+              cloudRestoreSubjectHints[g.fp] = {subject:g.subject,bank:g.bank};
+            return;
+          }
+          if(!g.subject || !Array.isArray(g.files)) return;
           g.files.forEach(function(f){
             if (typeof f.fp === "string" && f.fp.length <= 120 &&
                 !cloudRestoreMarrowHints[f.fp]) cloudRestoreMarrowHints[f.fp] = String(g.subject).slice(0,40);
@@ -7786,6 +7801,7 @@ if (typeof module !== "undefined") module.exports = TParse;
       cloudStatus("Google Drive sync: " + (error.message || String(error)) + ". Your local library is unchanged.", true);
     } finally {
       cloudRestoreMarrowHints = {};
+      cloudRestoreSubjectHints = {};
       cloudBusy = false;
       if (button) button.disabled = false;
       if (cloudAuto) cloudSchedule(15 * 60 * 1000);
