@@ -1,0 +1,63 @@
+/* Phase 6 restored appearance palette.
+   Preserve every legacy selectable theme, plus the new default Forest.
+   PDF/page imagery remains untouched; only UI surfaces and actions change. */
+:root[data-accent="amber"] {
+  --bg:#ECF0F3;--surface:#fff;--surface-2:#F4F6F8;--ink:#132029;
+  --muted:#556572;--line:#D2DAE1;--accent:#A25B00;--accent-soft:#FBEBD2;
+  --primary:#132029;--on-primary:#F2F5F7;--logo-bg:#132029;--logo-accent:#F1B443;
+}
+
+:root[data-accent="ocean"]{--bg:#EAF0F7;--surface-2:#F2F6FB;--line:#D0DCEA;--muted:#50627A;--ink:#0F1D2E;--accent:#1D5FB8;--accent-soft:#DCE8FA;--primary:#0F2A4D;--on-primary:#EEF4FC;--logo-bg:#0F2A4D;--logo-accent:#7DB4F5}
+:root[data-accent="teal"]{--bg:#EAF2F1;--surface-2:#F1F7F6;--line:#CFE0DD;--muted:#4F6A66;--ink:#10262A;--accent:#0B7A72;--accent-soft:#D4EFEB;--primary:#0E3B3A;--on-primary:#EFF8F7;--logo-bg:#0E3B3A;--logo-accent:#5FD3C6}
+:root[data-accent="indigo"]{--bg:#EDEDF7;--surface-2:#F4F4FB;--line:#D7D6EC;--muted:#5A5A7A;--ink:#17163A;--accent:#4F46E5;--accent-soft:#E3E1FC;--primary:#1E1B4B;--on-primary:#F1F0FD;--logo-bg:#1E1B4B;--logo-accent:#A5B4FC}
+:root[data-accent="violet"]{--bg:#F1ECF7;--surface-2:#F7F3FB;--line:#DFD3EC;--muted:#64557A;--ink:#22163A;--accent:#7C3AED;--accent-soft:#EDE3FD;--primary:#2E1065;--on-primary:#F5F0FE;--logo-bg:#2E1065;--logo-accent:#C4B5FD}
+:root[data-accent="rose"]{--bg:#F7ECF0;--surface-2:#FBF3F6;--line:#ECD3DC;--muted:#7A5563;--ink:#33121F;--accent:#BE185D;--accent-soft:#FCE2EC;--primary:#4A0D27;--on-primary:#FDF1F6;--logo-bg:#4A0D27;--logo-accent:#F9A8D4}
+:root[data-accent="sepia"]{--bg:#F4EEE3;--surface:#FFFDF8;--surface-2:#F8F2E8;--line:#E3D7C4;--muted:#6E604C;--ink:#2B2116;--accent:#8A5A22;--accent-soft:#F2E3CC;--primary:#3B2A17;--on-primary:#FBF6EE;--logo-bg:#3B2A17;--logo-accent:#E0B074;--paper:#FFFDF8}
+:root[data-accent="graphite"]{--bg:#EDEEF0;--surface-2:#F5F6F7;--line:#D6D9DD;--muted:#5B6168;--ink:#16191D;--accent:#3D4652;--accent-soft:#E3E6EA;--primary:#1F242A;--on-primary:#F3F4F6;--logo-bg:#1F242A;--logo-accent:#C9D1DB}
+@media(prefers-color-scheme:dark){
+:root[data-accent="amber"]:not([data-theme="light"]){
+  --bg:#0C1318;--surface:#141E26;--surface-2:#1A2630;--ink:#E3E9EE;
+  --muted:#93A3B0;--line:#26343F;--accent:#F1B443;--accent-soft:#3A2B10;
+  --primary:#F1B443;--on-primary:#1B1305;--logo-bg:#18293A;--logo-accent:#F1B443;
+}
+
+:root[data-accent="ocean"]:not([data-theme="light"]){--bg:#08111D;--surface:#0F1A29;--surface-2:#152233;--line:#213247;--muted:#8FA3BC;--ink:#E2EAF5;--accent:#7DB4F5;--accent-soft:#13294A;--primary:#7DB4F5;--on-primary:#061730;--logo-bg:#14284A;--logo-accent:#7DB4F5}
+:root[data-accent="teal"]:not([data-theme="light"]){--bg:#08141A;--surface:#0F1E24;--surface-2:#15282F;--line:#20363D;--muted:#8FB0AC;--ink:#E2EFEE;--accent:#4FD1C5;--accent-soft:#0F3532;--primary:#4FD1C5;--on-primary:#04211E;--logo-bg:#12313A;--logo-accent:#4FD1C5}
+:root[data-accent="indigo"]:not([data-theme="light"]){--bg:#0D0D1A;--surface:#151527;--surface-2:#1C1C33;--line:#2A2A45;--muted:#A0A0C2;--ink:#E9E9F7;--accent:#A5B4FC;--accent-soft:#24244A;--primary:#A5B4FC;--on-primary:#12113A;--logo-bg:#23214F;--logo-accent:#A5B4FC}
+:root[data-accent="violet"]:not([data-theme="light"]){--bg:#120C1C;--surface:#1A1328;--surface-2:#221933;--line:#312646;--muted:#AE9FC6;--ink:#EEE8F7;--accent:#C4B5FD;--accent-soft:#2C1D4E;--primary:#C4B5FD;--on-primary:#1D0B45;--logo-bg:#2E1A55;--logo-accent:#C4B5FD}
+:root[data-accent="rose"]:not([data-theme="light"]){--bg:#1A0C12;--surface:#24121A;--surface-2:#2E1822;--line:#432532;--muted:#C49AAA;--ink:#F7E8EE;--accent:#F9A8D4;--accent-soft:#4A1730;--primary:#F9A8D4;--on-primary:#3A0A1F;--logo-bg:#4A1730;--logo-accent:#F9A8D4}
+:root[data-accent="sepia"]:not([data-theme="light"]){--bg:#17120C;--surface:#201912;--surface-2:#2A2118;--line:#3A2E21;--muted:#B5A58D;--ink:#F1E8DA;--accent:#E0B074;--accent-soft:#3D2C17;--primary:#E0B074;--on-primary:#2A1B08;--logo-bg:#3A2A18;--logo-accent:#E0B074}
+:root[data-accent="graphite"]:not([data-theme="light"]){--bg:#0E0F11;--surface:#16181B;--surface-2:#1D2024;--line:#2B2F34;--muted:#9AA1A9;--ink:#E8EAED;--accent:#D0D6DD;--accent-soft:#2A2E33;--primary:#E2E6EA;--on-primary:#121417;--logo-bg:#24282E;--logo-accent:#D0D6DD}
+}
+:root[data-theme="dark"][data-accent="amber"]{
+  --bg:#0C1318;--surface:#141E26;--surface-2:#1A2630;--ink:#E3E9EE;
+  --muted:#93A3B0;--line:#26343F;--accent:#F1B443;--accent-soft:#3A2B10;
+  --primary:#F1B443;--on-primary:#1B1305;--logo-bg:#18293A;--logo-accent:#F1B443;
+}
+
+:root[data-theme="dark"][data-accent="ocean"]{--bg:#08111D;--surface:#0F1A29;--surface-2:#152233;--line:#213247;--muted:#8FA3BC;--ink:#E2EAF5;--accent:#7DB4F5;--accent-soft:#13294A;--primary:#7DB4F5;--on-primary:#061730;--logo-bg:#14284A;--logo-accent:#7DB4F5}
+:root[data-theme="dark"][data-accent="teal"]{--bg:#08141A;--surface:#0F1E24;--surface-2:#15282F;--line:#20363D;--muted:#8FB0AC;--ink:#E2EFEE;--accent:#4FD1C5;--accent-soft:#0F3532;--primary:#4FD1C5;--on-primary:#04211E;--logo-bg:#12313A;--logo-accent:#4FD1C5}
+:root[data-theme="dark"][data-accent="indigo"]{--bg:#0D0D1A;--surface:#151527;--surface-2:#1C1C33;--line:#2A2A45;--muted:#A0A0C2;--ink:#E9E9F7;--accent:#A5B4FC;--accent-soft:#24244A;--primary:#A5B4FC;--on-primary:#12113A;--logo-bg:#23214F;--logo-accent:#A5B4FC}
+:root[data-theme="dark"][data-accent="violet"]{--bg:#120C1C;--surface:#1A1328;--surface-2:#221933;--line:#312646;--muted:#AE9FC6;--ink:#EEE8F7;--accent:#C4B5FD;--accent-soft:#2C1D4E;--primary:#C4B5FD;--on-primary:#1D0B45;--logo-bg:#2E1A55;--logo-accent:#C4B5FD}
+:root[data-theme="dark"][data-accent="rose"]{--bg:#1A0C12;--surface:#24121A;--surface-2:#2E1822;--line:#432532;--muted:#C49AAA;--ink:#F7E8EE;--accent:#F9A8D4;--accent-soft:#4A1730;--primary:#F9A8D4;--on-primary:#3A0A1F;--logo-bg:#4A1730;--logo-accent:#F9A8D4}
+:root[data-theme="dark"][data-accent="sepia"]{--bg:#17120C;--surface:#201912;--surface-2:#2A2118;--line:#3A2E21;--muted:#B5A58D;--ink:#F1E8DA;--accent:#E0B074;--accent-soft:#3D2C17;--primary:#E0B074;--on-primary:#2A1B08;--logo-bg:#3A2A18;--logo-accent:#E0B074}
+:root[data-theme="dark"][data-accent="graphite"]{--bg:#0E0F11;--surface:#16181B;--surface-2:#1D2024;--line:#2B2F34;--muted:#9AA1A9;--ink:#E8EAED;--accent:#D0D6DD;--accent-soft:#2A2E33;--primary:#E2E6EA;--on-primary:#121417;--logo-bg:#24282E;--logo-accent:#D0D6DD}
+:root[data-accent="amber"]{--mp-hero-a:#2D2920;--mp-hero-b:#5C4226;--mp-hero-c:#382F23;--mp-hero-ring:#5C4226}
+:root[data-accent="ocean"]{--mp-hero-a:#173A57;--mp-hero-b:#235B77;--mp-hero-c:#193F5E;--mp-hero-ring:#235B77}
+:root[data-accent="teal"]{--mp-hero-a:#124440;--mp-hero-b:#1D6760;--mp-hero-c:#164D46;--mp-hero-ring:#1D6760}
+:root[data-accent="indigo"]{--mp-hero-a:#262754;--mp-hero-b:#3A3E7B;--mp-hero-c:#2A2D59;--mp-hero-ring:#3A3E7B}
+:root[data-accent="violet"]{--mp-hero-a:#38214D;--mp-hero-b:#624175;--mp-hero-c:#3B2658;--mp-hero-ring:#624175}
+:root[data-accent="rose"]{--mp-hero-a:#4E2339;--mp-hero-b:#83405B;--mp-hero-c:#542941;--mp-hero-ring:#83405B}
+:root[data-accent="sepia"]{--mp-hero-a:#413021;--mp-hero-b:#735438;--mp-hero-c:#493828;--mp-hero-ring:#735438}
+:root[data-accent="graphite"]{--mp-hero-a:#222A30;--mp-hero-b:#48515B;--mp-hero-c:#2A323B;--mp-hero-ring:#48515B}
+
+/* Theme-specific clinical dashboard hero retains the same Phase 6 geometry. */
+.mp-hero{background:linear-gradient(120deg,var(--mp-hero-a,#163D33) 4%,var(--mp-hero-b,#245749) 60%,var(--mp-hero-c,#1A4037) 100%)}
+.mp-ring::before{background:var(--mp-hero-ring,#245749)}
+:root[data-accent]{--mp-soft:var(--accent-soft);--mp-fir:var(--accent)}
+/* Extra-dark mode remains genuinely black regardless of accent palette. */
+:root[data-theme="dark"][data-black]{
+  --bg:#000;--surface:#0B0B0C;--surface-2:#141416;
+  --line:#26272B;--shadow:none;--mp-canvas:#000;
+}
+/* Forest defaults do not need a data-accent attribute. */
