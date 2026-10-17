@@ -81,8 +81,10 @@ jobs:
           fi
           "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/apk-badging.txt"
           grep -q "package: name='app.qbankpractice' versionCode='10900' versionName='1.9.0-rc1'" "$RUNNER_TEMP/apk-badging.txt"
-          unzip -l "$APK" | grep -q 'assets/index.html'
-          unzip -l "$APK" | grep -q 'assets/phase7-core.js'
+          unzip -Z1 "$APK" > "$RUNNER_TEMP/apk-contents.txt"
+          grep -Fxq 'assets/index.html' "$RUNNER_TEMP/apk-contents.txt"
+          grep -Fxq 'assets/phase7-core.js' "$RUNNER_TEMP/apk-contents.txt"
+          grep -Fxq 'assets/phase9.js' "$RUNNER_TEMP/apk-contents.txt"
           sha256sum "$APK" | tee "$RUNNER_TEMP/medprep-release-sha256.txt"
           {
             echo '## Medprep release candidate verified'
