@@ -11,6 +11,7 @@
     ["v-lessons","Lessons"],["v-quiz","Study"],
     ["v-tests","Grand tests"],["v-ptest","Test details"],
     ["v-bm","Bookmarks"],["v-nb","Mistake notebook"],["v-build","Custom test"],
+    ["v-insights","Study insights"],
     ["v-settings","Settings"],["v-loading","Importing documents"]
   ];
   var focusButton = $("mpFocusToggle");
