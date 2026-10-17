@@ -5,6 +5,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -219,6 +221,36 @@ class MainActivity : Activity() {
     }
 
     inner class Bridge {
+        /**
+         * Read-only build identity lets users confirm installed APK updates and compare the
+         * actual signing certificate on their phone/tablet. No keystore private key is exposed.
+         */
+        @Suppress("DEPRECATION")
+        @JavascriptInterface fun buildInfo(): String {
+            return try {
+                val flags = if (Build.VERSION.SDK_INT >= 28)
+                    PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+                val info = packageManager.getPackageInfo(packageName, flags)
+                val signer = if (Build.VERSION.SDK_INT >= 28)
+                    info.signingInfo?.apkContentsSigners?.firstOrNull()
+                    else info.signatures?.firstOrNull()
+                val cert = signer?.toByteArray()?.let { bytes ->
+                    MessageDigest.getInstance("SHA-256").digest(bytes)
+                        .joinToString("") { "%02X".format(it.toInt() and 255) }
+                } ?: ""
+                JSONObject()
+                    .put("packageName", packageName)
+                    .put("versionName", info.versionName ?: "")
+                    .put("versionCode", if (Build.VERSION.SDK_INT >= 28)
+                        info.longVersionCode else info.versionCode.toLong())
+                    .put("certificateSha256", cert)
+                    .put("debuggable",
+                        (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0)
+                    .toString()
+            } catch (_: Exception) {
+                JSONObject().put("error", "Android couldn't inspect the installed APK.").toString()
+            }
+        }
         @JavascriptInterface fun htmlHas(fp: String, size: Long): Boolean = htmlVault.has(fp,size)
         @JavascriptInterface fun htmlBegin(fp: String, name: String, size: Long): Boolean = htmlVault.begin(fp,name,size)
         @JavascriptInterface fun htmlChunk(fp: String, base64: String): Boolean = htmlVault.append(fp,base64)
