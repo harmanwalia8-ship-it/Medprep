@@ -18,7 +18,7 @@ import java.nio.charset.StandardCharsets
  * NOT end-to-end encrypted in this preview. Do not turn on unattended background uploads
  * until user consent, secure key management and offline conflict QA are complete.
  */
-class DriveCloud(private val vault: PdfVault) {
+class DriveCloud(private val vault: PdfVault, private val html: HtmlVault) {
     private data class Remote(val id: String, val name: String, val props: JSONObject)
     private val root = "https://www.googleapis.com"
     private val maxResult = 300
@@ -66,7 +66,7 @@ class DriveCloud(private val vault: PdfVault) {
             for (i in 0 until files.length()) {
                 val f = files.optJSONObject(i) ?: continue
                 val name = f.optString("name")
-                if (name.startsWith("mp_pdf_") || name.startsWith("mp_progress_")) {
+                if (name.startsWith("mp_pdf_") || name.startsWith("mp_html_") || name.startsWith("mp_progress_")) {
                     result.add(Remote(f.getString("id"), name, f.optJSONObject("appProperties") ?: JSONObject()))
                     check(result.size <= maxResult + 50) { "Too many Medprep cloud objects" }
                 }
@@ -205,6 +205,50 @@ class DriveCloud(private val vault: PdfVault) {
             downloaded++
         }
 
+        // Mirror the original HTML QBank source so another device can run QImport.parse
+        // and regenerate all questions, explanations, images and stable question IDs.
+        var htmlUploaded = 0
+        var htmlDownloaded = 0
+        val remoteHtmlBySha = HashMap<String, Remote>()
+        for (r in remote) {
+            if (Regex("^mp_html_[a-f0-9]{64}\\.html$").matches(r.name))
+                remoteHtmlBySha.putIfAbsent(r.name.substring(8,72), r)
+        }
+        val localHtml = JSONObject(html.list()).optJSONArray("files") ?: JSONArray()
+        val localHtmlDigests = HashSet<String>()
+        for (i in 0 until localHtml.length()) {
+            val row = localHtml.optJSONObject(i) ?: continue
+            val fp = row.optString("fp")
+            val sha = row.optString("sha256")
+            val source = html.cloudFile(fp, sha) ?: continue
+            localHtmlDigests.add(sha)
+            if (!remoteHtmlBySha.containsKey(sha)) {
+                val meta = JSONObject()
+                    .put("fp", fp)
+                    .put("sha256", sha)
+                    .put("originalName", row.optString("name", "QBank.html").take(120))
+                upload(token, "mp_html_" + sha + ".html", "text/html", meta,
+                    source.length()) { source.inputStream() }
+                htmlUploaded++
+            }
+        }
+        for ((sha, item) in remoteHtmlBySha) {
+            if (sha in localHtmlDigests) continue
+            val fp = item.props.optString("fp")
+            val name = item.props.optString("originalName", "Restored-QBank.html")
+            if (!Regex("^html:[a-f0-9]{8,80}$").matches(fp) ||
+                item.props.optString("sha256") != sha) continue
+            val meta = jsonGet(root + "/drive/v3/files/" + Uri.encode(item.id) + "?fields=size", token)
+            val size = meta.optLong("size", -1L)
+            if (size !in 1..(512L * 1024 * 1024)) continue
+            downloadStream(token, item.id) { incoming ->
+                check(html.cloudRestore(fp, name, size, sha, incoming)) {
+                    "Couldn't restore cloud HTML QBank"
+                }
+            }
+            htmlDownloaded++
+        }
+
         // Device-owned progress shard. Different devices never write to the same Drive file.
         val own = "mp_progress_" + device + ".json"
         val mine = remote.firstOrNull { it.name == own }
@@ -226,6 +270,7 @@ class DriveCloud(private val vault: PdfVault) {
         }
         return JSONObject().put("uploaded", uploaded).put("downloaded", downloaded)
             .put("snapshots", peerProgress).put("remotePdfCount", remotePdfByDigest.size)
+            .put("htmlUploaded", htmlUploaded).put("htmlDownloaded", htmlDownloaded)
             .put("device", device).toString()
     }
 }
