@@ -695,6 +695,7 @@ b,strong{font-weight:700}
       <p class="note">The files are read and saved on this device only. Nothing is uploaded.</p>
     </div>
     <p class="status" id="openStatus" role="status" aria-live="polite"></p>
+    <button id="emptyRestoreVault" type="button" class="btn vault-empty-btn" hidden>Restore PDFs from a backup</button>
     <div class="example" aria-label="Example of how a question works">
       <span class="ex-tag">Example of a question</span>
       <p class="ex-q">Which electrolyte disturbance classically causes tall, peaked T waves on the ECG?</p>
@@ -880,6 +881,17 @@ b,strong{font-weight:700}
     <div class="qrow"><button class="back" type="button" id="settingsBack"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M12.5 4.5L7 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Done</button></div>
     <div><p class="eyebrow">Medprep</p><h1 class="h1">Settings</h1></div>
     <div class="setcols">
+    <section class="setcard vaultcard" id="vaultCard" aria-labelledby="vaultTitle">
+      <div class="vault-head"><span class="vault-icon" aria-hidden="true">▤</span><div><p class="eyebrow">Offline library</p><h2 class="set-h" id="vaultTitle">Your PDF vault</h2></div><span class="vault-live" id="vaultBadge">On device</span></div>
+      <p class="note">Your imported QBank PDFs are copied into private Android storage and remain available offline. Original scanning and questions are unchanged.</p>
+      <p class="vault-status" id="vaultStatus" role="status" aria-live="polite">Checking saved documents…</p>
+      <div class="vault-actions">
+        <button class="btn primary" id="vaultBackup" type="button">Back up PDFs</button>
+        <button class="btn" id="vaultRestore" type="button">Restore PDFs</button>
+        <button class="btn" id="vaultRescan" type="button">Check vault</button>
+      </div>
+      <p class="note vault-note">Choose Google Drive in Android's file picker to keep an external ZIP copy. PDF archives and question-progress backup are currently separate. The PDF archive is not encrypted.</p>
+    </section>
     <section class="setcard synccard" id="syncCard" aria-labelledby="setSyncH">
       <h2 class="set-h" id="setSyncH">Sync and backup</h2>
       <div id="syncBody"></div>
@@ -1151,6 +1163,19 @@ b,strong{font-weight:700}
 .btn.primary:not(:disabled){box-shadow:0 3px 12px rgba(19,32,41,.11)}
 .search:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-color:var(--accent)}
 @media (prefers-reduced-motion:reduce){.btn,.lesson,.fchip,.bankbtn,.segbtn,.size{transition:none!important}}
+
+  .vaultcard { border:1px solid var(--line,rgba(90,100,120,.22)); position:relative; overflow:hidden; }
+  .vault-head { display:flex;align-items:center;gap:13px;margin-bottom:10px; }
+  .vault-head .eyebrow { margin:0 0 3px; }
+  .vault-head .set-h { margin:0; }
+  .vault-icon { width:42px;height:42px;border-radius:13px;background:var(--wash,rgba(80,110,115,.09));color:var(--ink,currentColor);display:grid;place-items:center;font-size:27px;flex:none; }
+  .vault-live { margin-left:auto;font-size:11px;font-weight:700;letter-spacing:.015em;padding:6px 9px;border-radius:100px;background:var(--wash,rgba(80,110,115,.09));white-space:nowrap; }
+  .vault-status {font-size:14px;font-weight:600;line-height:1.5;margin:17px 0;color:var(--ink,currentColor);}
+  .vault-actions {display:flex;gap:9px;flex-wrap:wrap;}
+  .vault-actions .btn {min-height:41px;}
+  .vault-actions .btn:disabled {opacity:.5;cursor:wait;}
+  .vault-note {margin:14px 0 0;font-size:12px;}
+  .vault-empty-btn {margin:0 0 15px;}
 </style>
 <script>window.__ANDROID__ = true;</script>
 <script src="pdf.min.js"></script>
@@ -3982,7 +4007,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     addedFps.forEach(function (x) { nb[bankOf(x)] = 1; });
     if (Object.keys(nb).length === 1) { store.bank = Object.keys(nb)[0]; saveStore(); }
     else if (!bankLib().length && LIB.length) { store.bank = bankOf(LIB[0].fp); saveStore(); }
-    if (LIB.length || TESTS.length) { showLibrary(); setStatus(msg.join(" "), !!failed.length && !added.length && !(tr && tr.added.length)); runBackground(); }
+    if (LIB.length || TESTS.length) { showLibrary(); setStatus(msg.join(" "), !!failed.length && !added.length && !(tr && tr.added.length)); runBackground(); scheduleVaultMirror(); }
     else { show("v-open"); setOpenStatus(esc(msg.join(" ") || "Couldn't add those files."), true); }
     if (navigator.storage && navigator.storage.persist) { try { navigator.storage.persist(); } catch (e) {} }
   }
@@ -4035,9 +4060,9 @@ if (typeof module !== "undefined") module.exports = TParse;
     delete META[fp]; delete QIDX[fp]; delete LD[fp];
     clearTimeout(qidxTimers[fp]);
     if (s && s.kind === "m") {
-      for (var k = 0; k < s.files.length; k++) { fileCache.delete(s.files[k].fp); await IDB.del("pdf:" + s.files[k].fp); }
+      for (var k = 0; k < s.files.length; k++) { fileCache.delete(s.files[k].fp); await IDB.del("pdf:" + s.files[k].fp); try { if (window.MedprepAndroid && window.MedprepAndroid.vaultDelete) window.MedprepAndroid.vaultDelete(s.files[k].fp); } catch (e) {} }
       sheetCache.clear();
-    } else await IDB.del("pdf:" + fp);
+    } else { await IDB.del("pdf:" + fp); try { if (window.MedprepAndroid && window.MedprepAndroid.vaultDelete) window.MedprepAndroid.vaultDelete(fp); } catch (e) {} }
     await IDB.delPrefix("lesson:" + fp + ":");
     await IDB.del(qidxKey(fp));
     await IDB.delPrefix("img:" + fp + ":");
@@ -5464,6 +5489,7 @@ if (typeof module !== "undefined") module.exports = TParse;
     $("negNote").textContent = negOn() ? "+4 for a right answer, −1 for a wrong one, 0 when left blank, as in NEET PG." : "+4 for a right answer, nothing taken off for a wrong one.";
     applyTextSize();
     renderSyncCard();
+    vaultRefresh();
   }
 
   /* ---------- the 1-minute question timer (practice) ---------- */
@@ -6952,7 +6978,7 @@ if (typeof module !== "undefined") module.exports = TParse;
       var done = false, tm = null;
       function finish(r) { if (done) return; done = true; clearTimeout(tm); if (nativeWait[kind] === finish) delete nativeWait[kind]; res(r); }
       nativeWait[kind] = finish;
-      if (kind === "read" || kind === "write") tm = setTimeout(function () { finish({ ok: false, data: "timeout" }); }, 90000);
+      if (kind === "read" || kind === "write" || kind === "vaultbackup" || kind === "vaultrestore") tm = setTimeout(function () { finish({ ok: false, data: "timeout" }); }, (kind.indexOf("vault") === 0 ? 720000 : 90000));
       try { fn(); } catch (e) { finish({ ok: false, data: String(e && e.message || e) }); }
     });
   }
@@ -7425,6 +7451,114 @@ if (typeof module !== "undefined") module.exports = TParse;
     }, { passive: true });
   })();
 
+  /* ---------- native PDF vault: keep the original QBank scanner ---------- */
+  var vaultBusy = false, vaultQueue = null;
+  function vaultAvailable() { return !!(NATIVE && NATIVE.vaultList && NATIVE.vaultBegin); }
+  function vaultPdfs() {
+    var files = [];
+    LIB.forEach(function (s) {
+      if (s.kind === "m") (s.files || []).forEach(function (f) { files.push({ fp:f.fp, name:f.name, size:f.size }); });
+      else if (s.kind !== "html") files.push({ fp:s.fp, name:s.name, size:s.size });
+    });
+    return files;
+  }
+  function paintVault(message, error) {
+    var el = $("vaultStatus");
+    if (el) { el.textContent = message || ""; el.style.color = error ? "#b33636" : ""; }
+  }
+  function vaultRefresh() {
+    if (!vaultAvailable()) {
+      if ($("vaultCard")) $("vaultCard").hidden = true;
+      if ($("emptyRestoreVault")) $("emptyRestoreVault").hidden = true;
+      return [];
+    }
+    if ($("vaultCard")) $("vaultCard").hidden = false;
+    if ($("emptyRestoreVault")) $("emptyRestoreVault").hidden = false;
+    var files = [];
+    try { files = JSON.parse(NATIVE.vaultList()).files || []; } catch (e) { paintVault("Couldn't read local PDF vault", true); }
+    if (!vaultBusy) {
+      var size = files.reduce(function (sum, f) { return sum + (f.size || 0); }, 0);
+      paintVault(files.length + " " + (files.length === 1 ? "PDF" : "PDFs") + " · " + fmtMB(size) + " mirrored on this device");
+    }
+    return files;
+  }
+  async function mirrorOnePdf(entry, index, count) {
+    var fp = entry.fp, blob = await IDB.get("pdf:" + fp);
+    if (!blob || !blob.size) return false;
+    if (NATIVE.vaultHas(fp, blob.size)) return true;
+    if (!NATIVE.vaultBegin(fp, entry.name || "QBank.pdf", blob.size)) throw new Error("Couldn't start copying " + entry.name);
+    try {
+      var chunkSize = 48 * 1024;
+      for (var offset = 0; offset < blob.size; offset += chunkSize) {
+        var bytes = new Uint8Array(await blob.slice(offset, offset + chunkSize).arrayBuffer());
+        var binary = "";
+        for (var k = 0; k < bytes.length; k++) binary += String.fromCharCode(bytes[k]);
+        if (!NATIVE.vaultChunk(fp, btoa(binary))) throw new Error("Couldn't save part of " + entry.name);
+        if (offset % (chunkSize * 12) === 0) {
+          paintVault("Saving " + (index + 1) + "/" + count + " · " + (entry.name || "PDF") + " · " + Math.min(100, Math.round((offset + chunkSize) * 100 / blob.size)) + "%");
+          await sleep(0);
+        }
+      }
+      if (!NATIVE.vaultFinish(fp)) throw new Error("PDF could not be verified: " + entry.name);
+      return true;
+    } catch (e) { NATIVE.vaultAbort(fp); throw e; }
+  }
+  async function mirrorVault() {
+    if (!vaultAvailable() || vaultBusy) return;
+    vaultBusy = true;
+    var targets = vaultPdfs(), errors = [];
+    try {
+      for (var i = 0; i < targets.length; i++) {
+        try { await mirrorOnePdf(targets[i], i, targets.length); }
+        catch (e) { console.error(e); errors.push(targets[i].name); }
+        if (i % 2 === 0) await sleep(0);
+      }
+    } finally {
+      vaultBusy = false; vaultRefresh();
+      if (errors.length) paintVault("Couldn't mirror: " + listJoin(errors) + ". You can retry.", true);
+    }
+  }
+  function scheduleVaultMirror() {
+    clearTimeout(vaultQueue);
+    vaultQueue = setTimeout(function () { mirrorVault().catch(function (e) { console.error(e); paintVault("Couldn't finish PDF vault: " + e.message, true); }); }, 1800);
+  }
+  async function backupVault() {
+    if (!vaultAvailable() || vaultBusy) return;
+    await mirrorVault();
+    var saved = vaultRefresh();
+    if (!saved.length) { paintVault("No PDFs yet. Import a QBank document first.", true); return; }
+    paintVault("Choose Google Drive or another folder for your PDF ZIP archive.");
+    var result = await nativeCall("vaultbackup", function () { NATIVE.vaultBackup(); });
+    if (!result.ok) { if (result.data !== "cancelled") paintVault("Backup failed: " + result.data, true); else vaultRefresh(); return; }
+    paintVault(result.data + " · backup saved to your chosen location.");
+  }
+  async function restoreVault() {
+    if (!vaultAvailable() || vaultBusy) return;
+    paintVault("Choose Medprep-PDF-Vault.zip from your device or Google Drive.");
+    var result = await nativeCall("vaultrestore", function () { NATIVE.vaultRestore(); });
+    if (!result.ok) { if (result.data !== "cancelled") paintVault("Restore failed: " + result.data, true); else vaultRefresh(); return; }
+    var archive = vaultRefresh();
+    paintVault("PDFs recovered. Scanning documents into the QBank…");
+    var restored = 0, failed = [];
+    for (var i = 0; i < archive.length; i++) {
+      var e = archive[i];
+      if (subj(e.fp) || marrowFile(function (f) { return f.fp === e.fp; })) continue;
+      try {
+        var response = await fetch(NATIVE.vaultUrl(e.fp));
+        if (!response.ok) throw new Error("Local PDF missing");
+        var f = new File([await response.blob()], e.name || "Restored-QBank.pdf", { type: "application/pdf" });
+        await addFiles([f]); restored++;
+      } catch (error) { console.error(error); failed.push(e.name); }
+    }
+    vaultRefresh();
+    paintVault(failed.length ? "Restore finished, but " + listJoin(failed) + " couldn't be imported." : result.data + " · " + restored + " re-imported into QBank", !!failed.length);
+    if (LIB.length || TESTS.length) { showLibrary(); startSync(); }
+  }
+  if ($("vaultBackup")) $("vaultBackup").addEventListener("click", function () { backupVault().catch(function (e) { paintVault(e.message, true); }); });
+  if ($("vaultRestore")) $("vaultRestore").addEventListener("click", function () { restoreVault().catch(function (e) { paintVault(e.message, true); }); });
+  if ($("vaultRescan")) $("vaultRescan").addEventListener("click", function () { mirrorVault().catch(function (e) { paintVault(e.message, true); }); });
+  if ($("emptyRestoreVault")) $("emptyRestoreVault").addEventListener("click", restoreVault);
+
   /* ---------- boot ---------- */
   (async function boot() {
     applyTheme();
@@ -7464,6 +7598,8 @@ if (typeof module !== "undefined") module.exports = TParse;
     }
     try { await backfillLegacy(); } catch (e) {}
     if (LIB.length || TESTS.length) { showLibrary(); runBackground(); }
+    vaultRefresh();
+    scheduleVaultMirror();
     startSync();
   })();
 })();
